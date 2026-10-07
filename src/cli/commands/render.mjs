@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { safeParseSpec } from '../../plan/schema.mjs';
 import { buildTimeline, formatClock, formatSeconds, CUE_KINDS } from '../../plan/timeline.mjs';
 import { STYLES } from '../../plan/styles.mjs';
@@ -200,9 +201,14 @@ export async function render(command) {
 
   if (!opts.dryRun) {
     log.info('');
-    log.info('Audio rendering is not implemented yet — that arrives in P2 (mixing), P3 (bells) and P4 (music).');
-    log.info('What P1 and P2 can do right now is show you the plan it would render. Re-run with --dry-run,');
-    log.info('or use --json to get the machine-readable plan.');
+    if (spec.style === 'bells-only' || opts.force) {
+      return await renderAudio({ spec, timeline, selection, catalogue, presetName, opts });
+    }
+    log.info('Audio rendering needs the music engine, which arrives in P4. Until then use the');
+    log.info('bells-only preset to hear the cues:');
+    log.info('  itm render --preset bells-only-45-15');
+    log.info('');
+    log.info('Add --force to render the cue layer alone for any style.');
     log.info('');
     return 1;
   }
@@ -233,6 +239,70 @@ function formatIssues(error) {
   return (error.issues ?? [])
     .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
     .join('\n');
+}
+
+/**
+ * Render the audio for styles that need no music engine.
+ *
+ * The music engine lands in P4; until then a style other than bells-only cannot
+ * produce audio, and saying so plainly beats writing a silent file.
+ */
+async function renderAudio({ spec, timeline, selection, presetName, opts }) {
+  const { mixTrack } = await import('../../audio/mix.mjs');
+  const { ffmpegAvailable } = await import('../../audio/ffmpeg.mjs');
+  const { ensureDir } = await import('../../util/fs.mjs');
+  const { paths } = await import('../../util/paths.mjs');
+
+  if (spec.mix.format !== 'wav' && !ffmpegAvailable()) {
+    throw new Error('ffmpeg is not available, so MP3 cannot be encoded. Run: npm install');
+  }
+
+  const outFile = opts.out
+    ? path.resolve(opts.out)
+    : path.join(paths.out, `${spec.name}.${spec.mix.format}`);
+  await ensureDir(path.dirname(outFile));
+
+  log.info('');
+  log.info(`  rendering ${spec.name}${presetName ? ` (preset: ${presetName})` : ''}`);
+  log.info(`  ${selection.voiceClips.length} spoken clips, ${selection.bells.length} bells`);
+
+  if (selection.voiceClips.length) {
+    const cache = cacheFromSpec(spec);
+    const warm = [];
+    for (const clip of selection.voiceClips) {
+      if (!(await cache.lookup(clip.text))) warm.push(clip.text);
+    }
+    if (warm.length) {
+      log.warn(`  ${warm.length} spoken clip(s) are not in the cache and a render will not synthesise them.`);
+      log.warn(`  Warm them first:  itm voices warm --preset ${presetName ?? spec.name}`);
+      log.warn('  They will be silent in this render.');
+    }
+  }
+
+  const started = Date.now();
+  const result = await mixTrack({
+    spec,
+    timeline,
+    selection,
+    outFile,
+    music: null,
+    keepIntermediates: Boolean(opts.keepIntermediates),
+  });
+  const elapsed = ((Date.now() - started) / 1000).toFixed(1);
+
+  const { formatBytes } = await import('../../util/fs.mjs');
+  const { stat } = await import('node:fs/promises');
+  const { existsSync } = await import('node:fs');
+  const size = existsSync(result.output) ? formatBytes((await stat(result.output)).size) : 'unknown';
+
+  log.info('');
+  log.info(`  wrote ${result.output}`);
+  log.info(`  ${formatClock(result.durationSec)} · ${size} · ${elapsed}s`);
+  if (result.missingVoice.length) {
+    log.warn(`  ${result.missingVoice.length} spoken clip(s) were missing and left silent.`);
+  }
+  log.info('');
+  return 0;
 }
 
 /** Serialisable view of the plan. Rat values stringify as exact fractions. */

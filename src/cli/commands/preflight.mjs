@@ -1,6 +1,5 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import ffmpegStatic from 'ffmpeg-static';
+import { ffmpegAvailable, ffmpegVersion } from '../../audio/ffmpeg.mjs';
 import { paths } from '../../util/paths.mjs';
 import { formatBytes } from '../../util/fs.mjs';
 import { log } from '../../util/logger.mjs';
@@ -19,24 +18,20 @@ async function checkNode() {
 }
 
 function checkFfmpeg() {
-  const binary = ffmpegStatic;
-  const present = typeof binary === 'string' && existsSync(binary);
-  if (!present) {
+  if (!ffmpegAvailable()) {
     return {
       name: 'ffmpeg',
       ok: false,
-      detail: 'ffmpeg-static binary missing',
+      detail: 'no ffmpeg binary found',
       fix: 'Run: npm install  (ffmpeg-static downloads its binary on install)',
     };
   }
-  let version = 'unknown';
-  try {
-    const result = spawnSync(binary, ['-version'], { encoding: 'utf8' });
-    version = /^ffmpeg version (\S+)/.exec(result.stdout)?.[1] ?? 'unknown';
-  } catch (err) {
-    return { name: 'ffmpeg', ok: false, detail: `binary present but not runnable: ${err.message}`, fix: 'Reinstall with: npm rebuild ffmpeg-static' };
-  }
-  return { name: 'ffmpeg', ok: true, detail: `${version} (bundled, no system install needed)`, fix: null };
+  return {
+    name: 'ffmpeg',
+    ok: true,
+    detail: `${ffmpegVersion()} (bundled, no system install needed)`,
+    fix: null,
+  };
 }
 
 async function checkChromium() {

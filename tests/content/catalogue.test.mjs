@@ -4,11 +4,32 @@ import { expandTemplate, buildTokenMap, capitaliseSentences, templateTokens, Tem
 import { parseSpec } from '../../src/plan/schema.mjs';
 import { paths } from '../../src/util/paths.mjs';
 import { readJson, writeJson } from '../../src/util/fs.mjs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 let catalogue;
 beforeAll(async () => {
   catalogue = await loadCatalogue();
 });
+
+/**
+ * Write a catalogue to a temp file and load it explicitly.
+ *
+ * Bad catalogues must not be written to content/catalogue.json: vitest runs
+ * suites in parallel, and another suite loading the real catalogue would pick up
+ * the deliberately broken file and fail for the wrong reason.
+ */
+async function loadBad(catalogueJson) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'itm-cat-'));
+  const file = path.join(dir, 'catalogue.json');
+  await writeJson(file, catalogueJson);
+  try {
+    return await loadCatalogue({ path: file });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 describe('catalogue loading', () => {
   it('loads and validates the shipped catalogue', () => {
@@ -63,13 +84,7 @@ describe('workout-agnostic enforcement (D2)', () => {
         { name: 'outro', phrases: [{ id: 'o1', text: 'Nice work.' }] },
       ],
     };
-    await writeJson(paths.catalogue(), bad);
-    try {
-      await expect(loadCatalogue()).rejects.toThrow(/"form" category was removed/);
-    } finally {
-      const { rm } = await import('node:fs/promises');
-      await rm(paths.catalogue(), { force: true });
-    }
+    await expect(loadBad(bad)).rejects.toThrow(/"form" category was removed/);
   });
 
   it('rejects a catalogue containing movement coaching', async () => {
@@ -79,13 +94,7 @@ describe('workout-agnostic enforcement (D2)', () => {
         { name: 'encouragement', phrases: [{ id: 'x', text: 'Keep your squat depth up.' }] },
       ],
     };
-    await writeJson(paths.catalogue(), bad);
-    try {
-      await expect(loadCatalogue()).rejects.toThrow(/workout-specific coaching/);
-    } finally {
-      const { rm } = await import('node:fs/promises');
-      await rm(paths.catalogue(), { force: true });
-    }
+    await expect(loadBad(bad)).rejects.toThrow(/workout-specific coaching/);
   });
 
   it('falls back to the seed when no live catalogue exists', async () => {
@@ -102,13 +111,7 @@ describe('catalogue validation', () => {
         { name: 'outro', phrases: [{ id: 'dup', text: 'One.' }, { id: 'dup', text: 'Two.' }] },
       ],
     };
-    await writeJson(paths.catalogue(), bad);
-    try {
-      await expect(loadCatalogue()).rejects.toThrow(/duplicate phrase id/);
-    } finally {
-      const { rm } = await import('node:fs/promises');
-      await rm(paths.catalogue(), { force: true });
-    }
+    await expect(loadBad(bad)).rejects.toThrow(/duplicate phrase id/);
   });
 
   it('rejects an unknown template token', async () => {
@@ -116,13 +119,7 @@ describe('catalogue validation', () => {
       version: 1,
       categories: [{ name: 'outro', phrases: [{ id: 'x', text: 'Good job {mojo}.' }] }],
     };
-    await writeJson(paths.catalogue(), bad);
-    try {
-      await expect(loadCatalogue()).rejects.toThrow();
-    } finally {
-      const { rm } = await import('node:fs/promises');
-      await rm(paths.catalogue(), { force: true });
-    }
+    await expect(loadBad(bad)).rejects.toThrow();
   });
 
   it('rejects mutually exclusive rep constraints', async () => {
@@ -132,13 +129,7 @@ describe('catalogue validation', () => {
         { name: 'outro', phrases: [{ id: 'x', text: 'Hi.', onlyAtRep: 3, notAfterRep: 5 }] },
       ],
     };
-    await writeJson(paths.catalogue(), bad);
-    try {
-      await expect(loadCatalogue()).rejects.toThrow();
-    } finally {
-      const { rm } = await import('node:fs/promises');
-      await rm(paths.catalogue(), { force: true });
-    }
+    await expect(loadBad(bad)).rejects.toThrow();
   });
 
   it('strips $comment keys so a documented catalogue still validates', async () => {

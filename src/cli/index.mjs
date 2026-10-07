@@ -72,6 +72,8 @@ export function buildProgram() {
     .option('--seed <n>', 'seed for all randomness', '1')
     .option('--dry-run', 'print the resolved plan instead of rendering')
     .option('--json', 'print the plan as JSON')
+    .option('--force', 'render the cue layer alone even for styles with no music engine yet')
+    .option('--keep-intermediates', 'keep the un-encoded WAV alongside the output')
     .action(async (_options, command) => {
       process.exitCode = await render(command);
     });

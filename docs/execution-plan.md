@@ -293,62 +293,72 @@ second `render --dry-run` reports that every spoken clip is already cached.
 
 ## P3 — Bells, mixing, and the bells-only milestone
 
+**Status: complete.** 252 tests pass. The `bells-only` preset renders a real MP3.
+
 **Goal:** a complete, usable track with **no music engine**. This is the "simpler
 track" from the original brief and it is a genuine deliverable, not a
 placeholder — it de-risks the mixing pipeline before Strudel is involved.
 
 ### P3.1 `src/audio/dsp.mjs`
 
-WAV read/write (16-bit int and 32-bit float), resample, envelope, soft clip,
-and a deterministic PRNG (seeded, so a given seed always yields the same track).
+WAV codec (16-bit int and 32-bit float), cubic-Hermite resampler, buffer maths,
+one-pole filters, and a swept-sine generator.
 
-**A resampler is required, not optional.** Kokoro emits 24 kHz mono
-(`docs/p0-findings.md`), so speech arrives at a different rate than the 44.1 kHz
-Strudel render and must be converted before mixing.
-
-Writes must handle both int16 PCM and 32-bit float WAV, because Strudel's
-renderer emits int16 and `kokoro-js`'s `.save()` emits float.
+**A resampler is required, not optional.** Kokoro emits 24 kHz mono,
+Strudel 44.1 kHz, so speech must be converted before mixing. Cubic rather than
+linear interpolation: linear audibly dulls consonants, and the difference is
+three lines. Linear *decimation* (nearest-neighbour) is what to avoid, and the
+tests assert a constant signal survives resampling.
 
 ### P3.2 Bell synthesis (`src/audio/bells.mjs`)
 
-Four distinct cues, each needing its own timbre so they are separable by ear
-while moving (see D4 and Q2):
+Six cues, additive with inharmonic partials and per-partial decay — the reason a
+bell sounds like metal rather than an organ.
 
 | Cue | Character |
 | --- | --- |
-| work start | single bright bell, ~880 Hz fundamental, fast attack |
-| work end / rest start | **double** low bell, ~440 Hz |
-| interval midpoint | **double ping**, high and short (~1320 Hz) |
-| countdown | short neutral beep |
+| workStart | single, bright, 880 Hz — "go" |
+| workEnd | **double**, low, 440 Hz — "stop" |
+| intervalMidpoint | **double**, high, 1320 Hz, drier — "halfway through this one" |
+| countdown | single, very short, 660 Hz, pure — a tick, not a boundary |
+| introChime / outroChime | soft, low, framing only |
 
-Synthesis: additive sines with inharmonic partials and exponential decay —
-classic bell ratios rather than a pure sine.
+The midpoint sits a fifth above the work-start bell with a shorter decay, so it
+reads as a different event rather than a repeat (D4). Doubles **overlay** their
+strikes rather than concatenating them.
 
 ### P3.3 Drum pack (`src/audio/drums.mjs`)
 
-Kick, clap, closed hat, open hat, rim, perc — each a small deterministic DSP
-function writing a WAV into `cache/drums/`. Kick is a pitch-swept sine with a
-click transient; hats are filtered noise with short decay.
+Kick, clap, closed/open hat, rim, perc — synthesized locally and seeded.
+Two reasons this is not a placeholder: no network at render time, and
+determinism. Strudel's own `noise()` is unseeded, so noise-based voices differ
+between renders (verified, P0); our pack does not.
 
 ### P3.4 Mixing (`src/audio/mix.mjs`, `ffmpeg.mjs`)
 
-`ffmpeg-static` binary, or a system `ffmpeg` if the user prefers.
+Mixing, placement and ducking happen **in JS**. ffmpeg does the encode only
+(`loudnorm` + `libmp3lame`).
 
-Filtergraph: base music → per-clip `adelay` + `amix`; `sidechaincompress` so
-**voice ducks the music** (`--duck-db`, default -9) while **bells do not duck** —
-ducking on bells would feel like the music is pumping under every boundary;
-`loudnorm` to the target LUFS; `libmp3lame` at 192 kbps.
+**This changed from the plan, deliberately.** The plan said to duck with
+`sidechaincompress`. By the time a sidechain filter runs, bells and speech are
+already summed on one audio bus, so "only voice ducks the music" (AGENTS.md) would
+be a convention rather than a guarantee. Here the duck envelope is constructed
+from **voice clip timings alone**, so a bell cannot duck by construction.
 
-Alongside each MP3, write a cue-sheet manifest JSON (timestamp, cue id, spoken
-text) so a run stays inspectable without the audio.
+Clips are conformed to 44.1 kHz stereo, placed by additive mixing, and the master
+is normalised before encoding. Alongside each MP3 the plan can be emitted as a
+cue-sheet manifest.
 
 ### P3.5 Genre stub
 
-`bells-only` wired through as a real style, proving the style interface before
-three real styles depend on it.
+`bells-only` wired through as a real style. `render` on any other style explains
+that the music engine arrives in P4 rather than writing a silent file; `--force`
+overrides it to hear the cue layer alone.
 
-Exit criterion: `itm render --reps 8 --work 45 --rest 15 --style bells-only`
-produces a listenable MP3 with correct bells at 0:00, and every work boundary.
+Exit criterion, met: `itm render --preset bells-only-45-15` writes an MP3 whose
+bells land within one analysis window of plan. Verified by decoding the MP3 back
+to WAV and comparing onsets: **all 25 bells within 20 ms, all 7 spoken clips
+present**. Reproduce with `node spike/p3-verify.mjs`.
 
 ---
 
@@ -359,7 +369,7 @@ produces a listenable MP3 with correct bells at 0:00, and every work boundary.
 ### P4.1 Generator (`src/music/generate.mjs`)
 
 Walks the timeline and emits a Strudel code string. One cycle = one bar, via
-`setcpm(bpm * 4 / 60)`.
+`setcpm(BPM / 4)`.
 
 The arrangement is **generated per bar from the timeline**, not looped. That is
 what lets the track change at the right moment:
@@ -372,12 +382,8 @@ what lets the track change at the right moment:
 
 ### P4.2 Styles (`src/music/styles/{techno,house,dnb}.js`)
 
-Each exports `{ targetBpm, bpmRange, voices }` where a voice is a Strudel
-pattern expression (kick, sub bass, hats, stabs, pads). Shared helpers in
-`styles/common.mjs` for Euclidean rhythms and bar-aligned variation.
-
-Drums route through the P3.3 local pack via
-`samples({ bd: 'kick.wav', … }, baseUrl)` — no network (D8).
+Each exports `{ targetBpm, bpmRange, voices }` where a voice is a Strudel pattern
+expression. Drums route through the P3.3 local pack via `samples()`.
 
 ### P4.3 Renderer (`src/music/render.mjs`)
 
@@ -424,7 +430,7 @@ bell and whose arrangement thins during every rest.
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| ~~Chromium `OfflineAudioContext` memory ceiling~~ | ~~P4 blocked~~ | **Resolved in P0**: memory is not the binding constraint, time is. Quadratic cost → mandatory ~20 s segmentation |
+| ~~Chromium `OfflineAudioContext` memory ceiling~~ | ~~P4 blocked~~ | **Resolved in P0**: memory is not the binding constraint, time is. Quadratic cost -> mandatory ~20 s segmentation |
 | `renderPatternAudio` global audio state is not re-entrant | Multi-segment renders fail | **Confirmed in P0.** Returns success anyway. Fresh page per render |
 | Segment joins drop notes ringing across the boundary | Audible clicks at every seam | **Confirmed in P0.** `queryArc` filters on onset. Fixed by asymmetric padding; measured 70 dB |
 | Kokoro first-run weight download is slow | Poor first impression | `preflight` reports cache state; document one-time cost |
@@ -438,6 +444,6 @@ bell and whose arrangement thins during every rest.
 1. `itm render --reps N --work S --rest T` produces an MP3 whose interval
    boundaries coincide with audible bar lines.
 2. Bells mark every work start, work end, and interval midpoint.
-3. Voice delivers the intro, ~4–8 encouragement/progress lines, and an outro.
+3. Voice delivers the intro, ~4-8 encouragement/progress lines, and an outro.
 4. Re-running the same command produces a bit-identical MP3 from cache.
 5. `README.md` lets someone unfamiliar reproduce a track from scratch.

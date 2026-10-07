@@ -5,6 +5,7 @@ import { hashObject, shortHash } from '../util/hash.mjs';
 import { paths } from '../util/paths.mjs';
 import { ensureDir, formatBytes } from '../util/fs.mjs';
 import { getProvider } from '../tts/index.mjs';
+import { encodeWav, decodeWav } from './dsp.mjs';
 
 /**
  * Content-addressed cache of synthesised voice clips.
@@ -17,8 +18,6 @@ import { getProvider } from '../tts/index.mjs';
  * The cache stores 32-bit float WAV, the format Kokoro emits, preserving the
  * provider's native sample rate. Resampling happens at mix time.
  */
-
-const WAV_MAGIC = 'RIFF';
 
 export function clipCacheKey({ text, provider, model, voiceId, speed }) {
   return hashObject({
@@ -35,64 +34,13 @@ export function clipCachePath(key, dir = paths.voices()) {
   return path.join(dir, `${key}.wav`);
 }
 
-/** Minimal 32-bit float WAV writer - the format the TTS engines emit. */
-export function encodeFloatWav({ audio, sampling_rate, channels = 1 }) {
-  const bytesPerSample = 4;
-  const dataSize = audio.length * bytesPerSample;
-  const buffer = Buffer.alloc(44 + dataSize);
-  buffer.write('RIFF', 0);
-  buffer.writeUInt32LE(36 + dataSize, 4);
-  buffer.write('WAVE', 8);
-  buffer.write('fmt ', 12);
-  buffer.writeUInt32LE(16, 16);
-  // 3 = IEEE float, which is what both kokoro-js and superdough produce.
-  buffer.writeUInt16LE(3, 20);
-  buffer.writeUInt16LE(channels, 22);
-  buffer.writeUInt32LE(sampling_rate, 24);
-  buffer.writeUInt32LE(sampling_rate * channels * bytesPerSample, 28);
-  buffer.writeUInt16LE(channels * bytesPerSample, 32);
-  buffer.writeUInt16LE(32, 34);
-  buffer.write('data', 36);
-  buffer.writeUInt32LE(dataSize, 40);
-  for (let i = 0; i < audio.length; i++) {
-    buffer.writeFloatLE(audio[i], 44 + i * bytesPerSample);
-  }
-  return buffer;
-}
-
-/** Read a float (or int16) WAV back into `{ audio, sampling_rate, channels }`. */
-export function decodeWav(buffer) {
-  if (buffer.toString('ascii', 0, 4) !== WAV_MAGIC) throw new Error('not a RIFF file');
-  const channels = buffer.readUInt16LE(22);
-  const sampling_rate = buffer.readUInt32LE(24);
-  const bits = buffer.readUInt16LE(34);
-  const format = buffer.readUInt16LE(20);
-  // Locate the data chunk rather than assuming a 44-byte header.
-  let offset = 12;
-  let dataOffset = null;
-  let dataSize = null;
-  while (offset + 8 <= buffer.length) {
-    const id = buffer.toString('ascii', offset, offset + 4);
-    const size = buffer.readUInt32LE(offset + 4);
-    if (id === 'data') {
-      dataOffset = offset + 8;
-      dataSize = Math.min(size, buffer.length - dataOffset);
-      break;
-    }
-    offset += 8 + size + (size % 2);
-  }
-  if (dataOffset === null) throw new Error('WAV file has no data chunk');
-
-  const frames = dataSize / (channels * (bits / 8));
-  const audio = new Float32Array(frames * channels);
-  for (let i = 0; i < audio.length; i++) {
-    const at = dataOffset + i * (bits / 8);
-    if (format === 3 && bits === 32) audio[i] = buffer.readFloatLE(at);
-    else if (bits === 16) audio[i] = buffer.readInt16LE(at) / 32768;
-    else throw new Error(`unsupported WAV: format ${format}, ${bits} bit`);
-  }
-  return { audio, sampling_rate, channels };
-}
+/**
+ * The cache stores 32-bit float, which is what both TTS engines emit. A named
+ * wrapper rather than a bare alias, because `encodeWav` defaults to int16 and an
+ * alias would silently change the stored format.
+ */
+const encodeFloatWav = (buf) => encodeWav(buf, { float32: true });
+export { encodeFloatWav, decodeWav };
 
 export class VoiceCache {
   constructor({ dir = paths.voices(), provider = 'kokoro', model, voiceId, speed = 1 } = {}) {
@@ -154,7 +102,7 @@ export class VoiceCache {
       speed: this.speed,
     });
 
-    const buffer = encodeFloatWav({ audio, sampling_rate });
+    const buffer = encodeFloatWav({ audio, sampling_rate, channels: 1 });
     const key = this.keyFor(text);
     const file = clipCachePath(key, this.dir);
     await ensureDir(path.dirname(file));

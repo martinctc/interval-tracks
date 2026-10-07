@@ -11,7 +11,7 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 
 ## Current state
 
-**P0, P1 and P2 complete. P3 not started.**
+**P0, P1, P2 and P3 complete. P4 not started.**
 
 | Path | Status |
 | --- | --- |
@@ -21,22 +21,25 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 | `content/catalogue.seed.json` | Seeded — the phrase brainstorm, no `form` category |
 | `bin/`, `src/util/`, `src/cli/` | P0 scaffolding; `itm preflight` works |
 | `src/plan/` | P1 — schema, snap, timeline, presets |
-| `src/content/`, `src/tts/`, `src/audio/` | P2 — catalogue, selection, TTS, voice cache |
-| `spike/` | Reproduction scripts for every P0 measurement |
+| `src/content/`, `src/tts/` | P2 — catalogue, selection, TTS, voice cache |
+| `src/audio/` | P3 — DSP, bells, drums, ffmpeg, mixer |
+| `spike/` | Reproduction scripts for every P0 measurement, plus `p3-verify.mjs` |
 
 Working commands:
 
 ```bash
-npm test                 # 178 passing
+npm test                 # 252 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs presets
 node bin/itm.mjs voices list
 node bin/itm.mjs voices warm --preset classic-hiit-45-15
+node bin/itm.mjs render --preset bells-only-45-15        # writes an MP3
 node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
-node bin/itm.mjs render --reps 8 --work 45 --rest 15 --json
+node spike/p3-verify.mjs                                 # check cue timing in a render
 ```
 
-`render` without `--dry-run` exits 1 with a message: audio arrives in P3–P4.
+`render` on a style with a music engine exits 1 and says so; `--force` renders the
+cue layer alone. The music engine arrives in P4.
 
 ## Setup on a fresh machine
 
@@ -99,9 +102,10 @@ These come from `docs/decisions.md` and apply to every change:
    Alignment covers **the whole timeline**, not just work/rest: an
    incompatible lead-in is rounded to a whole bar, or every later boundary
    would sit a fraction of a bar late.
-5. **Only voice ducks the music (P3.4).** Bells do not trigger
-   `sidechaincompress`. Ducking on bells would make the track pump at every
-   boundary instead of only under speech.
+5. **Only voice ducks the music (P3.4).** The duck envelope is built from voice
+   clip timings alone, in `mix.mjs`. Never route bells through it — ducking on
+   bells would make the track pump at every boundary instead of only under
+   speech.
 6. **Phrases gate on the slot they land in.** A spoken clip must fit: enforce
    `minRestSec` / `maxDurationSec` and the cue's `deadline` from the timeline, so
    nothing is truncated mid-word. Silence is the correct fallback.
@@ -133,6 +137,12 @@ All measured, not assumed. Details in `docs/p0-findings.md`.
   `(0).toString()` looks like a valid fraction, so this hides from casual checks.
 - **In zod 4, `z.object()` strips unknown keys.** Use `z.strictObject()` where a
   typo should be an error rather than a silent no-op.
+- **Never reuse a short variable name for two things in one scope.** A
+  `const c` for a Catmull-Rom coefficient shadowed the channel index `c` and
+  threw "Cannot access 'c' before initialization" at first resample.
+- **`undefined * 0` is `NaN`.** `spec.gapSec` is absent on single-hit bells, so
+  `seconds + spec.gapSec * (hits - 1)` silently produced a zero-length buffer.
+  Default it: `const gapSec = spec.gapSec ?? 0`.
 - **A snapped tempo is only in range if the style's `bpmRange` allows it.** The
   maths may allow a tempo that no genre wants; the range is the real constraint.
 - **`setcpm` takes cycles per minute, not BPM, and 1 cycle is 4 beats.** Use
