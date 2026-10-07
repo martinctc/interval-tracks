@@ -33,6 +33,7 @@ node bin/itm.mjs preflight
 node bin/itm.mjs presets
 node bin/itm.mjs voices list
 node bin/itm.mjs voices warm --preset classic-hiit-45-15
+node bin/itm.mjs audition                               # judge cues, drums, voices by ear
 node bin/itm.mjs render --preset bells-only-45-15        # writes an MP3
 node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
 node spike/p3-verify.mjs                                 # check cue timing in a render

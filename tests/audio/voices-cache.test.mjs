@@ -133,6 +133,35 @@ describe('VoiceCache', () => {
     });
   });
 
+  /**
+   * Regression: ensure() returned a freshly synthesised clip without a
+   * channels field. conform() and resample() both read it, so the first
+   * synthesis of any phrase produced NaN frames and a silently mangled clip,
+   * while a cache hit worked fine. It only surfaced on first use.
+   */
+  it('returns a conformable buffer from a fresh synthesis, not just a hit', async () => {
+    await withTempDir(async (d) => {
+      const cache = await new VoiceCache({ ...opts, dir: d }).init();
+      const { getProvider } = await import('../../src/tts/index.mjs');
+      const provider = getProvider('kokoro');
+      const original = provider.synthesise;
+      provider.synthesise = async () => ({ audio: new Float32Array([0.1, 0.2, 0.3, 0.4]), sampling_rate: 24000 });
+      try {
+        const result = await cache.ensure('a freshly synthesised line', { synthesiseWhenMissing: true });
+        expect(result.channels, 'channels must be set on first synthesis').toBe(1);
+        expect(result.audio.length).toBe(4);
+
+        const { conform, bufferSeconds } = await import('../../src/audio/dsp.mjs');
+        const conformed = conform(result, { sampling_rate: 44100, channels: 2 });
+        expect(conformed.channels).toBe(2);
+        expect(Number.isFinite(bufferSeconds(conformed))).toBe(true);
+        expect(bufferSeconds(conformed)).toBeGreaterThan(0);
+      } finally {
+        provider.synthesise = original;
+      }
+    });
+  });
+
   it('summarises the cache directory', async () => {
     await withTempDir(async (d) => {
       const cache = await new VoiceCache({ ...opts, dir: d }).init();

@@ -3,6 +3,7 @@ import { preflight } from './commands/preflight.mjs';
 import { render } from './commands/render.mjs';
 import { listPresets, PRESET_NAMES } from '../plan/presets.mjs';
 import { registerVoicesCommand } from './commands/voices.mjs';
+import { registerAuditionCommand } from './commands/audition.mjs';
 import { STYLE_NAMES } from '../plan/styles.mjs';
 import { log } from '../util/logger.mjs';
 
@@ -78,6 +79,7 @@ export function buildProgram() {
       process.exitCode = await render(command);
     });
 
+  registerAuditionCommand(program);
   registerVoicesCommand(program);
   program.addCommand(renderCommand);
   return program;

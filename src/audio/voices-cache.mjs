@@ -109,7 +109,10 @@ export class VoiceCache {
     await writeFile(file, buffer);
     this.stats.written++;
     this.stats.bytes += buffer.length;
-    return { key, path: file, audio, sampling_rate, cached: false };
+    // channels must be present here as well as on a cache hit: conform() and
+    // resample() both read it, and omitting it yields NaN frame counts and a
+    // silently mangled clip on first synthesis.
+    return { key, path: file, audio, sampling_rate, channels: 1, cached: false, missing: false };
   }
 
   /** Warm a list of texts, reporting progress. */
