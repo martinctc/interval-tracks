@@ -1,0 +1,58 @@
+/**
+ * Named workout presets. Each is a *partial* spec: parseSpec fills the rest, so
+ * adding a preset never has to restate defaults that may change.
+ *
+ * Presets describe uniform intervals only. Non-uniform structures (a real
+ * Tabata's 20/10 then 40/20 halves, or a pyramid) are not expressible in the
+ * current model and are a future addition, not an oversight.
+ */
+
+export const PRESETS = {
+  'classic-hiit-45-15': {
+    summary: '12 rounds of 45s work / 15s rest',
+    spec: { name: 'classic-hiit-45-15', reps: 12, work: 45, rest: 15, leadIn: 5, coolDown: 20, style: 'techno' },
+  },
+  'emom-45-15': {
+    summary: '10 rounds of 45s work / 15s rest, continuous',
+    spec: { name: 'emom-45-15', reps: 10, work: 45, rest: 15, leadIn: 10, coolDown: 15, style: 'house' },
+  },
+  'emom-10-0': {
+    summary: '10 rounds of 60s, no rest gap',
+    spec: { name: 'emom-10-0', reps: 10, work: 60, rest: 0, leadIn: 10, coolDown: 15, style: 'techno' },
+  },
+  'tabata-20-10': {
+    summary: '8 rounds of 20s work / 10s rest',
+    spec: { name: 'tabata-20-10', reps: 8, work: 20, rest: 10, leadIn: 5, coolDown: 15, style: 'dnb' },
+  },
+  'sprint-30-15': {
+    summary: '8 rounds of 30s work / 15s rest',
+    spec: { name: 'sprint-30-15', reps: 8, work: 30, rest: 15, leadIn: 5, coolDown: 15, style: 'techno' },
+  },
+  'long-90-60': {
+    summary: '6 rounds of 90s work / 60s rest',
+    spec: { name: 'long-90-60', reps: 6, work: 90, rest: 60, leadIn: 10, coolDown: 30, style: 'house' },
+  },
+  'bells-only-45-15': {
+    summary: 'bells and voice only, no music engine',
+    spec: { name: 'bells-only-45-15', reps: 8, work: 45, rest: 15, leadIn: 5, coolDown: 15, style: 'bells-only' },
+  },
+};
+
+export const PRESET_NAMES = Object.keys(PRESETS);
+
+export function getPreset(name) {
+  return PRESETS[name] ?? null;
+}
+
+/** Partial spec for a preset, ready to hand to parseSpec. */
+export function defaultPreset(name) {
+  const preset = getPreset(name);
+  if (!preset) {
+    throw new Error(`unknown preset "${name}". Try one of: ${PRESET_NAMES.join(', ')}`);
+  }
+  return { ...preset.spec };
+}
+
+export function listPresets() {
+  return PRESET_NAMES.map((name) => ({ name, summary: PRESETS[name].summary }));
+}

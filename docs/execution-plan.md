@@ -75,6 +75,9 @@ Exit criterion: `node bin/itm.mjs preflight` reports green.
 
 ## P1 — Plan, timeline, and the bar-snap algorithm
 
+**Status: complete.** 94 tests pass. `itm render --dry-run` and `--json` work;
+rendering itself arrives in P2–P4.
+
 **Goal:** correct time arithmetic and a `--dry-run` that explains itself. No
 audio yet.
 
@@ -143,16 +146,47 @@ Worked examples:
 | work / rest | g | best k | BPM | L (s) | work bars | rest bars |
 | --- | --- | --- | --- | --- | --- | --- |
 | 45 / 15 | 15 | 8 | 128 | 1.875 | 24 | 8 |
-| 45 / 15 (leadIn 5, coolDown 15) | 15 | 9 | 144 | 1.667 | 27 | 9 |
 | 40 / 20 | 20 | 11 | 132 | 1.818 | 22 | 11 |
 | 20 / 10 | 10 | 5 | 120 | 2.0 | 10 | 5 |
 | 45 / 15 @ DnB | 15 | 11 | 176 | 1.364 | 33 | 11 |
+| 22.5 / 15 | 15 | 8 | 128 | 1.875 | 12 | 8 |
 
-Edge case to handle explicitly: `work=50, rest=7` → `g = 1` → `BPM = 240k`,
-every candidate out of range → fall back and warn. Must not crash.
+**The search space is bounded by the style's BPM range, not just the maths.**
+Techno's range is 118–142, so for 45/15 only `k = 8` is legal. Aligning the
+lead-in too would need `g = gcd(45,15,5) = 5`, giving `BPM = 48k`, and the only
+`k` in range would be non-integer — so a 5 s lead-in is *not* achievable at a
+musical tempo for 45 s intervals. See "alignment extends to the whole timeline"
+below.
+
+### Alignment extends to the whole timeline
+
+Aligning work and rest is not sufficient on its own. If the lead-in is not a whole
+number of bars, every later boundary is shifted off the grid by a fixed fraction
+of a bar — with a 5 s lead-in at 128 BPM the work bells all land 2/3 of a bar
+late, which is a 1.3-beat error on every single interval.
+
+So `snap.mjs` searches two candidate sets, in priority order:
+
+1. `g` over work + rest + lead-in + cool-down. If any tempo in range divides all
+   four, the entire timeline sits on the grid untouched.
+2. `g` over work + rest only, as a fallback. Lead-in and cool-down are then
+   rounded to the nearest whole bar and the change is reported as a diagnostic,
+   because leaving them alone would misalign everything after.
+
+For `classic-hiit-45-15` (lead-in 5, cool-down 20) this moves the lead-in to
+5.625 s and cool-down to 20.625 s at 128 BPM, and says so on stderr. An interval
+boundary's bar position is therefore always an integer; only the countdown beeps
+(1 s apart by design) and the midpoints of odd-bar-length intervals (beat 3) are
+not.
+
+Edge cases to handle explicitly: `work=50, rest=7` → `g = 1` → `BPM = 240k`,
+every candidate out of range → fall back and warn. Must not crash. `rest = 0`
+(continuous work) removes the second constraint entirely, so the bar only has to
+divide work.
 
 Unit tests cover: every work/rest span is a whole number of bars; the midpoint
-lands on a beat; `gcd` over decimals; the out-of-range fallback.
+lands on a bar line or beat 3; `gcd` over decimals; the out-of-range fallback; and
+that a zero-length span counts as absent rather than unaligned.
 
 ### P1.4 CLI surface and `--dry-run`
 

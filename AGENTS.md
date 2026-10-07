@@ -11,7 +11,7 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 
 ## Current state
 
-**P0 complete. P1 not started.**
+**P0 and P1 complete. P2 not started.**
 
 | Path | Status |
 | --- | --- |
@@ -20,9 +20,20 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 | `docs/p0-findings.md` | Complete — measured spike results; **read this before P4** |
 | `content/catalogue.seed.json` | Seeded — the phrase brainstorm, no `form` category |
 | `bin/`, `src/util/`, `src/cli/` | P0 scaffolding; `itm preflight` works |
+| `src/plan/` | P1 — schema, snap, timeline, presets |
 | `spike/` | Reproduction scripts for every P0 measurement |
 
-Working commands: `npm test` (30 passing), `node bin/itm.mjs preflight`.
+Working commands:
+
+```bash
+npm test                 # 94 passing
+node bin/itm.mjs preflight
+node bin/itm.mjs presets
+node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
+node bin/itm.mjs render --reps 8 --work 45 --rest 15 --json
+```
+
+`render` without `--dry-run` exits 1 with a message: audio arrives in P2–P4.
 
 ## Setup on a fresh machine
 
@@ -79,6 +90,9 @@ These come from `docs/decisions.md` and apply to every change:
    interval; the other is progress through the workout. Do not merge them.
 4. **BPM is derived, not chosen (D5).** The snap algorithm in `snap.mjs` owns
    tempo. `--bpm` is an override that must set `snapped: false` and warn.
+   Alignment covers **the whole timeline**, not just work/rest: an
+   incompatible lead-in is rounded to a whole bar, or every later boundary
+   would sit a fraction of a bar late.
 5. **Only voice ducks the music (P3.4).** Bells do not trigger
    `sidechaincompress`. Ducking on bells would make the track pump at every
    boundary instead of only under speech.
@@ -104,6 +118,14 @@ There is no lint or typecheck step configured. Do not add one uninvited.
 
 All measured, not assumed. Details in `docs/p0-findings.md`.
 
+- **In zod 4, `.default()` skips transforms; use `.prefault()` for rationals.**
+  `rat().default(0)` substitutes a raw `Number`, so the field silently stops
+  being a `Rat` and crashes downstream with "v.isPositive is not a function".
+  `(0).toString()` looks like a valid fraction, so this hides from casual checks.
+- **In zod 4, `z.object()` strips unknown keys.** Use `z.strictObject()` where a
+  typo should be an error rather than a silent no-op.
+- **A snapped tempo is only in range if the style's `bpmRange` allows it.** The
+  maths may allow a tempo that no genre wants; the range is the real constraint.
 - **`setcpm` takes cycles per minute, not BPM, and 1 cycle is 4 beats.** Use
   `setcpm(BPM / 4)` and `cps = BPM / 4 / 60`. Writing `setcpm(BPM * 4 / 60)`
   renders the whole track at a third of the intended tempo with **no error**.
