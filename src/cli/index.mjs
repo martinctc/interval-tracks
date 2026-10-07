@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { preflight } from './commands/preflight.mjs';
 import { render } from './commands/render.mjs';
 import { listPresets, PRESET_NAMES } from '../plan/presets.mjs';
+import { registerVoicesCommand } from './commands/voices.mjs';
 import { STYLE_NAMES } from '../plan/styles.mjs';
 import { log } from '../util/logger.mjs';
 
@@ -51,13 +52,15 @@ export function buildProgram() {
     .option('--no-snap', 'disable bar snapping and use the style default tempo')
     .option('--bpm-tolerance <bpm>', 'how far from the style target to move for whole-bar alignment', '6')
     .option('--halfway <spec>', 'mid-interval ping position: a fraction (0.5), seconds (20), or "off"')
-    .option('-v, --voice <id>', 'TTS voice id', 'af_heart')
+    .option('-v, --voice-id <id>', 'TTS voice id', 'af_heart')
     .option('--voice-provider <provider>', 'kokoro | edge | sapi | openrouter', 'kokoro')
     .option('--voice-speed <speed>', 'speech rate, 0.5 to 1.5', '1.0')
     .option('--no-voice', 'disable all spoken cues, leaving bells only')
+    .option('--encouragement-every <n>', 'speak encouragement in every Nth rest', '3')
     .option('--no-intro', 'disable the spoken intro')
     .option('--no-boundary', 'disable the work start/end bells')
     .option('--no-midpoint', 'disable the mid-interval ping')
+    .option('--midpoint-voice', 'also speak over the mid-interval ping (chatty)')
     .option('--no-countdown', 'disable the lead-in countdown')
     .option('--no-progress', 'disable round-count and halfway announcements')
     .option('--no-encouragement', 'disable encouragement lines')
@@ -73,6 +76,7 @@ export function buildProgram() {
       process.exitCode = await render(command);
     });
 
+  registerVoicesCommand(program);
   program.addCommand(renderCommand);
   return program;
 }

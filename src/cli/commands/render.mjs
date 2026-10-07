@@ -2,6 +2,9 @@ import { safeParseSpec } from '../../plan/schema.mjs';
 import { buildTimeline, formatClock, formatSeconds, CUE_KINDS } from '../../plan/timeline.mjs';
 import { STYLES } from '../../plan/styles.mjs';
 import { defaultPreset, getPreset } from '../../plan/presets.mjs';
+import { loadCatalogue } from '../../content/catalogue.mjs';
+import { selectPhrases } from '../../content/select.mjs';
+import { cacheFromSpec } from '../../audio/voices-cache.mjs';
 import { log } from '../../util/logger.mjs';
 
 /**
@@ -19,25 +22,33 @@ function overridesFrom(command) {
 
   for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'name', 'label', 'style', 'bpm', 'bpmTolerance', 'seed', 'out'])
     copy(key);
+  copy('snap');
 
-  copy('snap', 'snap');
-  copy('format', 'mix.format');
-  copy('targetLufs', 'mix.targetLufs');
-  copy('duckDb', 'mix.duckDb');
-
-  // Nested groups.
+  // Nested groups. Each flag maps explicitly, because a dotted key like
+  // "voice.encouragementEvery" would not survive strictObject validation.
   const nested = {};
   if (command.getOptionValueSource('voiceId') === 'cli') nested.voiceId = raw.voiceId;
   if (command.getOptionValueSource('voiceProvider') === 'cli') nested.provider = raw.voiceProvider;
   if (command.getOptionValueSource('voiceSpeed') === 'cli') nested.speed = raw.voiceSpeed;
+  if (command.getOptionValueSource('encouragementEvery') === 'cli') {
+    nested.encouragementEvery = raw.encouragementEvery;
+  }
   if (command.getOptionValueSource('voice') === 'cli') nested.enabled = raw.voice;
   if (Object.keys(nested).length) overrides.voice = { ...(overrides.voice ?? {}), ...nested };
+
+  const mix = {};
+  if (command.getOptionValueSource('format') === 'cli') mix.format = raw.format;
+  if (command.getOptionValueSource('targetLufs') === 'cli') mix.targetLufs = raw.targetLufs;
+  if (command.getOptionValueSource('duckDb') === 'cli') mix.duckDb = raw.duckDb;
+  if (Object.keys(mix).length) overrides.mix = { ...(overrides.mix ?? {}), ...mix };
 
   const cues = {};
   for (const [flag, field] of [
     ['intro', 'intro'],
     ['boundary', 'boundary'],
     ['midpoint', 'midpoint'],
+    ['midpointVoice', 'midpointVoice'],
+    ['workStartVoice', 'workStartVoice'],
     ['countdown', 'countdown'],
     ['progress', 'progress'],
     ['encouragement', 'encouragement'],
@@ -69,8 +80,8 @@ function parseHalfwayOption(value) {
   return n > 0 && n < 1 ? { frac: n } : { sec: value };
 }
 
-function printPlan(timeline, { presetName }) {
-  const { spec, tempo, totalSec, segments, cues, diagnostics, counts } = timeline;
+function printPlan(timeline, selection, catalogue, { presetName }) {
+  const { spec, tempo, totalSec, segments, cues, diagnostics } = timeline;
   const style = STYLES[spec.style];
 
   log.info('');
@@ -96,10 +107,9 @@ function printPlan(timeline, { presetName }) {
   log.info('');
 
   log.info(`  duration     ${formatClock(totalSec)}  (${formatSeconds(totalSec)}s, ${segments.length} segments)`);
-  log.info(`  cues         ${cues.length} total — ` +
-    `${counts.workCues} work start, ${counts.midpointCues} midpoint, ${counts.workEndCues} work end, ` +
-    `${cues.filter((c) => c.kind === CUE_KINDS.INTRO).length} intro, ` +
-    `${cues.filter((c) => c.kind === CUE_KINDS.OUTRO).length} outro`);
+  log.info(`  cues         ${cues.length} timeline cues`);
+  log.info(`  bells        ${selection.bells.length}`);
+  log.info(`  spoken       ${selection.voiceClips.length} clips   ${JSON.stringify(selection.stats.byCategory)}`);
   log.info('');
 
   if (diagnostics.length) {
@@ -120,15 +130,33 @@ function printPlan(timeline, { presetName }) {
   log.info('');
 
   log.info('  cue sheet');
-  log.info(`    ${pad('#', 4)}${padL('clock', 10)}${padL('sec', 10)}  ${pad('kind', 20)}${pad('rep', 5)}${padL('bar', 10)}${padL('deadline', 10)}`);
-  cues.forEach((c, i) => {
-    const onGrid = c.barPos ? (c.barPos.isInteger() ? 'yes' : `no(${c.barPos.toString()})`) : '-';
+  log.info(`    ${pad('#', 4)}${padL('clock', 10)}${padL('sec', 10)}  ${pad('kind', 20)}${pad('rep', 5)}${padL('bar', 10)}  ${pad('signal', 10)}text`);
+  for (const [i, cue] of cues.entries()) {
+    const onGrid = cue.barPos ? (cue.barPos.isInteger() ? 'yes' : `no(${cue.barPos.toString()})`) : '-';
+    const bell = selection.bells.find((b) => b.cue.id === cue.id);
+    const clip = selection.voiceClips.find((c) => c.cue.id === cue.id);
+    const signal = clip ? 'VOICE' : bell ? `bell:${bell.bell}` : '-';
     log.info(
-      `    ${pad(i, 4)}${padL(formatClock(c.atSec), 10)}${padL(formatSeconds(c.atSec), 10)}  ` +
-        `${pad(c.kind, 20)}${pad(c.rep ?? '-', 5)}${padL(onGrid, 10)}${padL(formatSeconds(c.deadline), 10)}`
+      `    ${pad(i, 4)}${padL(formatClock(cue.atSec), 10)}${padL(formatSeconds(cue.atSec), 10)}  ` +
+        `${pad(cue.kind, 20)}${pad(cue.rep ?? '-', 5)}${padL(onGrid, 10)}  ${pad(signal, 10)}${clip ? clip.text : ''}`
     );
-  });
+  }
   log.info('');
+
+  // Encouragement and progress are placed in rest slots rather than at timeline
+  // cues, so they do not appear in the sheet above. Listing every clip keeps the
+  // dry-run a complete account of what will be spoken.
+  if (selection.voiceClips.length) {
+    log.info('  spoken clips');
+    for (const clip of selection.voiceClips) {
+      const phraseId = clip.phrase.id;
+      log.info(
+        `    ${padL(formatClock(clip.cue.atSec), 10)}${padL(formatSeconds(clip.cue.atSec), 10)}  ` +
+          `${pad(clip.category, 18)}${padL(`${clip.speechSec.toFixed(1)}s`, 7)}  ${pad(phraseId, 22)}${clip.text}`
+      );
+    }
+    log.info('');
+  }
 }
 
 export async function render(command) {
@@ -160,24 +188,44 @@ export async function render(command) {
     throw new Error(`invalid workout specification:\n${formatIssues(parsed.error)}`);
   }
   const spec = parsed.spec;
+  const catalogue = await loadCatalogue();
 
   const timeline = buildTimeline(spec);
+  const selection = selectPhrases(timeline, catalogue, { seed: spec.seed });
 
   if (opts.json) {
-    process.stdout.write(`${JSON.stringify(planToJson(timeline), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(planToJson(timeline, selection, catalogue), null, 2)}\n`);
     return 0;
   }
 
   if (!opts.dryRun) {
     log.info('');
-    log.info('Audio rendering is not implemented yet — that arrives in P2 (voice), P3 (bells) and P4 (music).');
-    log.info('What P1 can do right now is show you the plan it would render. Re-run with --dry-run,');
+    log.info('Audio rendering is not implemented yet — that arrives in P2 (mixing), P3 (bells) and P4 (music).');
+    log.info('What P1 and P2 can do right now is show you the plan it would render. Re-run with --dry-run,');
     log.info('or use --json to get the machine-readable plan.');
     log.info('');
     return 1;
   }
 
-  printPlan(timeline, { presetName });
+  printPlan(timeline, selection, catalogue, { presetName });
+
+  if (!opts.noCacheReport) {
+    const cache = cacheFromSpec(spec);
+    const summary = await cache.summary();
+    log.info(`  voice cache  ${summary.cachedClips} clips in ${summary.dir}`);
+    const missing = [];
+    for (const clip of selection.voiceClips) {
+      if (!(await cache.lookup(clip.text))) missing.push(clip);
+    }
+    if (missing.length) {
+      log.info(`               ${missing.length} of ${selection.voiceClips.length} spoken clips are not yet synthesised.`);
+      log.info(`               Warm them with:  itm voices warm --preset ${presetName ?? spec.name}`);
+    } else if (selection.voiceClips.length) {
+      log.info(`               all ${selection.voiceClips.length} spoken clips are cached; a render would not need the model.`);
+    }
+    log.info('');
+  }
+
   return 0;
 }
 
@@ -188,7 +236,7 @@ function formatIssues(error) {
 }
 
 /** Serialisable view of the plan. Rat values stringify as exact fractions. */
-export function planToJson(timeline) {
+export function planToJson(timeline, selection, catalogue) {
   const { spec, tempo, totalSec, segments, cues, diagnostics, counts } = timeline;
   return {
     spec: { ...spec },
@@ -198,11 +246,18 @@ export function planToJson(timeline) {
     cues,
     diagnostics,
     counts,
-    targets: {
-      // Populated from P2 onwards. Declared here so downstream code has one shape.
-      voiceClips: [],
-      bells: [],
-    },
+    voiceClips: (selection?.voiceClips ?? []).map((clip) => ({
+      atSec: clip.cue.atSec,
+      deadline: clip.cue.deadline,
+      kind: clip.category,
+      phraseId: clip.phrase.id,
+      text: clip.text,
+      estimatedSpeechSec: clip.speechSec,
+      derived: clip.derived,
+    })),
+    bells: (selection?.bells ?? []).map((bell) => ({ atSec: bell.cue.atSec, bell: bell.bell })),
+    stats: selection?.stats ?? null,
+    catalogue: catalogue ? { version: catalogue.version, source: catalogue.source, phrases: catalogue.count } : null,
   };
 }
 

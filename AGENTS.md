@@ -11,7 +11,7 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 
 ## Current state
 
-**P0 and P1 complete. P2 not started.**
+**P0, P1 and P2 complete. P3 not started.**
 
 | Path | Status |
 | --- | --- |
@@ -21,19 +21,22 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 | `content/catalogue.seed.json` | Seeded — the phrase brainstorm, no `form` category |
 | `bin/`, `src/util/`, `src/cli/` | P0 scaffolding; `itm preflight` works |
 | `src/plan/` | P1 — schema, snap, timeline, presets |
+| `src/content/`, `src/tts/`, `src/audio/` | P2 — catalogue, selection, TTS, voice cache |
 | `spike/` | Reproduction scripts for every P0 measurement |
 
 Working commands:
 
 ```bash
-npm test                 # 94 passing
+npm test                 # 178 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs presets
+node bin/itm.mjs voices list
+node bin/itm.mjs voices warm --preset classic-hiit-45-15
 node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
 node bin/itm.mjs render --reps 8 --work 45 --rest 15 --json
 ```
 
-`render` without `--dry-run` exits 1 with a message: audio arrives in P2–P4.
+`render` without `--dry-run` exits 1 with a message: audio arrives in P3–P4.
 
 ## Setup on a fresh machine
 
@@ -74,7 +77,10 @@ run and Kokoro cannot load ONNX, and the failures are confusing.
 - TTS is a **batch step, not inline**. `voices warm` populates a content-hash
   cache; `render` only mixes. A render must never hit the network.
 - Determinism is a feature: same seed + same spec ⇒ identical output. Any
-  randomness goes through the seeded PRNG in `src/audio/dsp.mjs`.
+  randomness goes through the seeded PRNG in `src/util/random.mjs` (mulberry32),
+  never `Math.random()`.
+- `loadCatalogue` throws on a catalogue that breaks D2. That is deliberate: the
+  catalogue is user-editable and the guard must survive well-meaning edits.
 
 ## Invariants — do not violate
 
@@ -99,6 +105,9 @@ These come from `docs/decisions.md` and apply to every change:
 6. **Phrases gate on the slot they land in.** A spoken clip must fit: enforce
    `minRestSec` / `maxDurationSec` and the cue's `deadline` from the timeline, so
    nothing is truncated mid-word. Silence is the correct fallback.
+7. **D2 is enforced, not documented.** `loadCatalogue` rejects the `form`
+   category and any phrase naming a body part or movement. Do not weaken this to
+   a warning.
 
 ## Verifying changes
 
@@ -152,7 +161,12 @@ All measured, not assumed. Details in `docs/p0-findings.md`.
   mandatory. Strudel's renderer emits 44.1 kHz 16-bit int.
 - **Do not use `kokoro-js`'s `list_voices()`** — it console.tables and returns
   `undefined`, and its table omits 26 of the 54 shipped voices.
+- **A Kokoro voice id encodes accent in the first character**, not the second:
+  `af_heart` is US female, `bm_george` is UK male, `jf_alpha` is Japanese female.
 - **Kokoro weight cache lives inside `node_modules`** (88 MB). `rm -rf
   node_modules` forces a re-download.
+- **`VoiceCache.dir` must be threaded through `clipCachePath(key, dir)`.** The
+  helper defaults to the project cache dir, so ignoring it silently writes to the
+  wrong place and a custom directory appears to do nothing.
 - Strudel is AGPL-3.0-or-later. Fine for personal use; do not assume this code
   can be relicensed or shipped commercially without checking.

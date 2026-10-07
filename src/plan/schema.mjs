@@ -35,8 +35,12 @@ const cuesSchema = z
     intro: z.boolean().default(true),
     /** Bells at work start / work end. D3 makes this the primary signal. */
     boundary: z.boolean().default(true),
+    /** Speak over the work-start bell. Off by default: the bell already says it. */
+    workStartVoice: z.boolean().default(false),
     /** Mid-interval ping at the midpoint of each work interval (D4). */
     midpoint: z.boolean().default(true),
+    /** Speak over the midpoint ping. Off: the ping is the signal (D3). */
+    midpointVoice: z.boolean().default(false),
     /** Countdown during the final seconds of the lead-in. */
     countdown: z.boolean().default(true),
     /** Derived round-count and progress statements. */
@@ -55,6 +59,8 @@ const voiceSchema = z
     model: z.string().default('onnx-community/Kokoro-82M-v1.0-ONNX'),
     voiceId: z.string().default('af_heart'),
     speed: z.coerce.number().min(0.5).max(1.5).default(1.0),
+    /** Speak encouragement in every Nth qualifying rest. 3 keeps D3 sparse. */
+    encouragementEvery: z.coerce.number().int().min(1).max(20).default(3),
   })
   .prefault({});
 
@@ -69,6 +75,8 @@ const mixSchema = z
     bitrateKbps: z.coerce.number().int().min(96).max(320).default(192),
   })
   .prefault({});
+
+export const DEFAULT_LABEL = 'interval workout';
 
 /**
  * Where the per-interval midpoint ping falls.
@@ -94,7 +102,7 @@ export const specSchema = z
      * Spoken structure label. Defaults to the workout-agnostic "interval
      * workout"; the user supplies anything more specific (D2).
      */
-    label: z.string().min(1).default('interval workout'),
+    label: z.string().min(1).default(DEFAULT_LABEL),
 
     reps: z.coerce.number().int().min(1).max(200).default(8),
     work: rat('work'),

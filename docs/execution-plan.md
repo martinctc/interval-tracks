@@ -211,13 +211,16 @@ correct, readable cue sheet at BPM 128.
 
 ## P2 — Phrase catalogue and TTS
 
+**Status: complete.** 178 tests pass. `itm voices list`, `itm voices warm`, and a
+`--dry-run` that reports what will be spoken and whether it is cached.
+
 **Goal:** the content layer, complete and cached. Highest value per unit of
 effort, and independent of the music engine.
 
 ### P2.1 Catalogue (`content/catalogue.json`)
 
-Seeded from `content/catalogue.seed.json` (already written — the brainstorm
-output, minus the `form` category per D2).
+Seeded from `content/catalogue.seed.json` (the brainstorm output, minus the
+`form` category per D2).
 
 Schema:
 
@@ -230,44 +233,62 @@ Schema:
 
 `minRestSec` and `maxDurationSec` are the eligibility engine from the original
 brief — a phrase is a *candidate* only if it fits the slot. Encouragement is
-gated on `minRestSec: 8` so short rests stay silent rather than getting clipped.
+gated on `minRestSec: 8` so short rests stay silent rather than clipped.
+
+D2 is the rule most likely to be broken by a well-meaning catalogue edit, so it
+is enforced at load time rather than by convention: the `form` category is
+rejected with a specific message if reintroduced, and any phrase naming a body
+part or movement is rejected by term list. Also rejected: unknown categories,
+duplicate ids, unknown template tokens, and mutually exclusive rep constraints.
+`$comment` keys are stripped so a documented catalogue still validates strictly.
 
 ### P2.2 Templates and numbers (`src/content/`)
 
-- Template expansion for `{label}` `{n}` `{total}` `{remaining}` `{work}` `{rest}`.
+- Template expansion for `{label}` `{n}` `{total}` `{reps}` `{remaining}` `{done}`
+  `{secs}` `{work}` `{rest}` `{rounds}` `{round}`.
 - **Number-to-words** (`numbers.mjs`). Never hand a digit to TTS — "45" and
   "forty-five" are read inconsistently across engines, and the intro is the one
-  line the user most needs to trust.
-- Selection (`select.mjs`): filter by eligibility → weight → pick without
-  immediate repetition → fill slots. Progress slots are **not** randomised; they
-  are derived facts (`Halfway there`, `Two rounds left`).
+  line the user most needs to trust. English ordinals need care: irregulars to
+  twenty, then only the *final* word changes ("forty-five" becomes "forty-fifth",
+  and a tens word ending in y becomes "fortieth", not "fortyieth").
+- Selection (`select.mjs`): filter by eligibility, then weighted pick without
+  immediate repeats. Progress and round-count phrasing is **derived, not
+  randomised** — "Two rounds left" is a fact, not a matter of taste.
+- A phrase needing a token with no value for that cue (`{secs}` in an outro slot)
+  is rejected rather than thrown on.
+
+Default placement keeps a 12-round track to 8 spoken clips, inside D3's 4-8
+target. Bells carry every boundary; the midpoint stays a ping unless
+`--midpoint-voice` opts in.
 
 ### P2.3 Batch synthesis with cache (`src/tts/`, `src/audio/voices-cache.mjs`)
 
-- Provider interface: `synthesise(text, { voice, speed }) -> Promise<RawAudio>`
-  (a transformers.js `RawAudio`: `{ audio: Float32Array, sampling_rate }`).
+- Provider interface: `synthesise(text, { voiceId, speed }) -> { audio, sampling_rate }`.
 - `kokoro.mjs` (default), `edge.mjs`, `sapi.mjs` (Windows `System.Speech`,
   zero-install last resort), `openrouter.mjs` (stub for D1's paid upgrade).
-- Cache key = `sha256(provider|model|voice|speed|normalisedText)` via
-  `src/util/hash.mjs`. Re-running `render` re-uses clips and never touches the
-  network.
-- `itm voices warm` pre-renders a category or the whole catalogue.
-- `itm voices list` reads `node_modules/kokoro-js/voices/*.bin`. **Do not call
-  `kokoro-js`'s own `list_voices()`**: it console.tables and returns `undefined`,
-  which breaks the no-logging rule in AGENTS.md, and its table omits 26 of the
-  54 shipped voices.
-- Budget for ~1x realtime synthesis. A 12-round track is roughly 40 s of speech,
-  so ~40 s of batch time. Another reason TTS stays a batch step.
+- Cache key = `sha256(provider|model|voice|speed|text)` via `src/util/hash.mjs`.
+  It covers *everything* that changes the audio, so a voice change invalidates
+  correctly instead of handing back the wrong voice. A render reads the cache
+  only and never invokes a provider.
+- Cache stores 32-bit float WAV at the **provider's native sample rate**
+  (Kokoro is 24 kHz), so no resampling happens before the mixer asks for it.
+- `itm voices warm --category <name>` or `--preset <name>` pre-renders.
+- `itm voices list` reports availability and voices per provider, reading the
+  shipped `voices/*.bin` files. **Do not call `kokoro-js`'s own `list_voices()`**:
+  it console.tables and returns `undefined`, which breaks the no-logging rule in
+  AGENTS.md, and its table omits 26 of the 54 shipped voices. Note also that the
+  id encodes accent in the *first* character (`af_` is US female, `bm_` is UK
+  male), not the second.
+- Budget for ~1x realtime synthesis: 19 encouragement phrases take ~37 s.
 
 ### P2.4 `voices preview`
 
-Speak a handful of catalogue lines through the chosen voice so the voice choice
-can be auditioned before committing to a full track. Answers D1's "which voice"
-question empirically rather than by ear from a model card.
+`voices warm --category` doubles as an audition: speak a handful of catalogue
+lines through the chosen voice before committing to a full track. Answers D1's
+"which voice" question empirically rather than by ear from a model card.
 
-Exit criterion: `itm voices warm --category encouragement` renders, and a second
-`render --dry-run` reports `cache_hits` rather than `cache_misses`.
-
+Exit criterion, met: `itm voices warm --category encouragement` renders, and a
+second `render --dry-run` reports that every spoken clip is already cached.
 ---
 
 ## P3 — Bells, mixing, and the bells-only milestone

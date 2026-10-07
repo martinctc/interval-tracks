@@ -18,6 +18,8 @@ describe('specSchema defaults', () => {
       intro: true,
       boundary: true,
       midpoint: true,
+      midpointVoice: false,
+      workStartVoice: false,
       countdown: true,
       progress: true,
       encouragement: true,
