@@ -1,0 +1,9 @@
+# Normalize text files to LF in the repository, and keep them LF in the working
+# tree. Prevents whole-file diffs when the repo is used from more than one
+# platform.
+* text=auto eol=lf
+
+# Generated audio must never be line-ending normalised.
+*.wav binary
+*.raw binary
+*.mp3 binary

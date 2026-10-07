@@ -1,0 +1,136 @@
+# AGENTS.md
+
+Context for working in this repo. Read `docs/decisions.md` (binding design
+constraints) and `docs/execution-plan.md` (phase plan) before changing anything.
+
+## What this is
+
+A CLI that generates interval-workout audio tracks from code: programmatically
+generated techno/house/DnB music, bell and ping cues marking interval
+boundaries, and sparse spoken encouragement — mixed and exported to MP3.
+
+## Current state
+
+**P0 complete. P1 not started.**
+
+| Path | Status |
+| --- | --- |
+| `docs/decisions.md` | Complete — binding constraints D1–D9, open questions Q1–Q4 |
+| `docs/execution-plan.md` | Complete — phases P0–P5 with exit criteria |
+| `docs/p0-findings.md` | Complete — measured spike results; **read this before P4** |
+| `content/catalogue.seed.json` | Seeded — the phrase brainstorm, no `form` category |
+| `bin/`, `src/util/`, `src/cli/` | P0 scaffolding; `itm preflight` works |
+| `spike/` | Reproduction scripts for every P0 measurement |
+
+Working commands: `npm test` (30 passing), `node bin/itm.mjs preflight`.
+
+## Setup on a fresh machine
+
+```bash
+npm install
+npm approve-scripts esbuild onnxruntime-node ffmpeg-static sharp
+npx playwright install chromium
+```
+
+npm 11 blocks install scripts by default. Without the approve step Vite cannot
+run and Kokoro cannot load ONNX, and the failures are confusing.
+
+## Stack
+
+| Concern | Choice |
+| --- | --- |
+| Runtime | Node ≥ 20, ESM (`"type": "module"`) |
+| CLI | `commander`, entry `bin/itm.mjs`, binary name `itm` |
+| Schema validation | `zod` |
+| Music | `@strudel/web` (`initStrudel` → `evaluate` → `renderPatternAudio`) |
+| Music rendering | `vite` harness page + `playwright` Chromium (`OfflineAudioContext`) |
+| TTS | `kokoro-js` (Kokoro-82M, in-process, `device: 'cpu'`) |
+| Mixing | `ffmpeg-static` (no system ffmpeg required) |
+| Tests | `vitest` |
+
+**No UI. No framework. No database.**
+
+## Conventions
+
+- Files: `snake_case.mjs`. Directories: lowercase, no underscores.
+- Modules: pure functions where possible; return data, don't log. Logging goes
+  through `src/util/logger.mjs` only.
+- **All time arithmetic lives in `src/plan/timeline.mjs`.** Nothing else computes
+  seconds. This is the single most important structural rule in the repo.
+- Seconds are stored as **exact rationals** (`src/util/rational.mjs`), not
+  floats. Interval lengths are frequently non-integer and the bar-snap algorithm
+  in `src/plan/snap.mjs` must be exact.
+- TTS is a **batch step, not inline**. `voices warm` populates a content-hash
+  cache; `render` only mixes. A render must never hit the network.
+- Determinism is a feature: same seed + same spec ⇒ identical output. Any
+  randomness goes through the seeded PRNG in `src/audio/dsp.mjs`.
+
+## Invariants — do not violate
+
+These come from `docs/decisions.md` and apply to every change:
+
+1. **Workout-agnostic (D2).** Never name a body part, movement, or training
+   discipline. Never infer an exercise from interval numbers. The intro
+   announces structure via `--label` only. The `form` phrase category is deleted
+   and must not be reintroduced.
+2. **Bells are boundaries, voice is commentary (D3).** Default to silence over
+   chatter. Adding a spoken cue needs a reason.
+3. **`intervalMidpoint` ≠ `trackHalfway` (D4).** One is positional within a work
+   interval; the other is progress through the workout. Do not merge them.
+4. **BPM is derived, not chosen (D5).** The snap algorithm in `snap.mjs` owns
+   tempo. `--bpm` is an override that must set `snapped: false` and warn.
+5. **Only voice ducks the music (P3.4).** Bells do not trigger
+   `sidechaincompress`. Ducking on bells would make the track pump at every
+   boundary instead of only under speech.
+6. **Phrases gate on the slot they land in.** A spoken clip must fit: enforce
+   `minRestSec` / `maxDurationSec` and the cue's `deadline` from the timeline, so
+   nothing is truncated mid-word. Silence is the correct fallback.
+
+## Verifying changes
+
+```bash
+npm test              # vitest
+node bin/itm.mjs preflight    # ffmpeg, Chromium, Kokoro cache
+node bin/itm.mjs render --reps 8 --work 45 --rest 15 --dry-run
+```
+
+`--dry-run` is the primary debugging surface — it prints the resolved spec,
+segment table, cue sheet with timestamps, the chosen BPM and whether it snapped,
+and the Strudel code that would be rendered. Use it before anything expensive.
+
+There is no lint or typecheck step configured. Do not add one uninvited.
+
+## Known traps
+
+All measured, not assumed. Details in `docs/p0-findings.md`.
+
+- **`setcpm` takes cycles per minute, not BPM, and 1 cycle is 4 beats.** Use
+  `setcpm(BPM / 4)` and `cps = BPM / 4 / 60`. Writing `setcpm(BPM * 4 / 60)`
+  renders the whole track at a third of the intended tempo with **no error**.
+  Verify tempo by measuring onset spacing in the output, never by reading code.
+- **Render cost is quadratic in segment length.** 20 s of audio = 1.6 s of
+  wall time; 60 s = 88 s; 300 s crashes the renderer. Segmentation is mandatory.
+  ~20 s slices, chosen as a whole number of bars.
+- **`renderPatternAudio()` is not re-entrant.** A second call in the same page
+  logs "cannot connect to an AudioNode belonging to a different audio context"
+  yet returns a normal-looking Blob. Use a fresh page per render.
+- **Segment joins need asymmetric padding.** `renderPatternAudio` triggers only
+  haps whose *onset* is in range, so notes ringing across a boundary are lost.
+  Pad right on every slice except the last, left on every slice except the
+  first, and trim the pad **in frames** (`padSeconds / cps * sampleRate`).
+- **`renderPatternAudio()` returns `undefined`** and fires a synthetic
+  `<a download>` click. Capture the Blob by overriding `URL.createObjectURL` and
+  `preventDefault()` on `a[download]` clicks; do not wrap
+  `document.createElement`, which superdough also uses.
+- **Filter names are `lpf` / `hpf` / `bpf`.** There is no `hcut`.
+- Strudel has **no built-in drum samples**. `bd`/`sd`/`hh` are not in the sound
+  map; drum audio must be synthesized (D8) and served from a local path via
+  `samples({ bd: 'kick.wav' }, baseUrl)`.
+- **Kokoro emits 24 kHz mono 32-bit float**, not 44.1 kHz. Resampling is
+  mandatory. Strudel's renderer emits 44.1 kHz 16-bit int.
+- **Do not use `kokoro-js`'s `list_voices()`** — it console.tables and returns
+  `undefined`, and its table omits 26 of the 54 shipped voices.
+- **Kokoro weight cache lives inside `node_modules`** (88 MB). `rm -rf
+  node_modules` forces a re-download.
+- Strudel is AGPL-3.0-or-later. Fine for personal use; do not assume this code
+  can be relicensed or shipped commercially without checking.

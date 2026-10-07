@@ -1,0 +1,388 @@
+# Execution Plan
+
+Prototype build order for `interval-track-maker`. Each phase ends with something
+runnable, so progress is demonstrable without waiting for the end.
+
+Read `docs/decisions.md` first — the constraints recorded there are binding on
+the phases below.
+
+---
+
+## P0 — Scaffolding and de-risking
+
+**Status: complete.** See [`docs/p0-findings.md`](p0-findings.md) for measured
+results. Both spikes passed. Four results changed P4's design; the corrections
+are listed at the end of that document and applied below.
+
+**Goal:** an empty CLI that can prove the two risky integrations work on this
+machine before anything is built on top of them.
+
+Two spikes run *first*, in this order, because a failure in either one changes
+the architecture:
+
+### P0.1 Spike: Strudel offline render on Windows
+
+Highest-risk item in the whole project. `@strudel/web` exports
+`renderPatternAudio(pattern, cps, beginCycle, endCycle, sampleRate, maxPolyphony,
+multiChannelOrbits, filename)`, which builds an `OfflineAudioContext`, calls
+`startRendering()`, and WAV-encodes. It touches `window`, so it cannot run in
+plain Node.
+
+Spike must establish:
+
+- A Vite dev server serving a ~30-line harness page that imports
+  `@strudel/web`, calls `initStrudel()`, then `evaluate()`.
+- Playwright + Chromium loading that page.
+- **Blob capture without the download dance.** `renderPatternAudio` returns
+  `undefined` and triggers a synthetic `<a download>` click. Rather than relying
+  on Playwright's `download` event, inject an override of
+  `URL.createObjectURL` that stashes the Blob and hands it back to Node as
+  base64. Prefer this; fall back to `page.waitForEvent('download')` only if the
+  override proves unreliable.
+- Chromium's memory ceiling for a long `OfflineAudioContext`. This drives the
+  P4 segmentation decision.
+- `renderPatternAudio` resets global audio state; confirm `initStrudel()` can be
+  re-called afterwards so a single process can render many segments.
+
+Exit criterion: `spike/strudel-render.mjs` writes a 10-second techno kick
+pattern to a WAV that is audibly correct.
+
+### P0.2 Spike: Kokoro in Node 24
+
+- `KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' })`
+- `tts.generate(text, { voice: 'af_heart', speed })` → `audio.save(path)`
+- Measure cold-start time (weight download) and warm synthesis time, to size the
+  `voices warm` UX.
+- Confirm `tts.list_voices()` output matches the 28 voices in the model card.
+- Confirm `speed` behaves sanely at 0.9–1.15 — coach pacing, not chipmunk.
+
+Exit criterion: `spike/kokoro-tts.mjs` synthesises one clip under 5s warm.
+
+### P0.3 Scaffolding
+
+- `package.json`: ESM (`"type": "module"`), Node ≥ 20, `bin/itm.mjs`.
+- Dependency set: `commander`, `zod`, `vite`, `playwright`, `ffmpeg-static`,
+  `kokoro-js`. `vitest` for tests. No framework, no UI dependencies.
+- `src/util/{logger,hash,fs,rational}.mjs`
+- **`src/util/rational.mjs` is built now, not later** — the snap algorithm in
+  P1.3 needs exact arithmetic and retrofitting it is painful.
+- `itm preflight` (alias `doctor`): checks ffmpeg resolution, Chromium
+  availability, Kokoro weight cache, and reports actionable fixes.
+
+Exit criterion: `node bin/itm.mjs preflight` reports green.
+
+---
+
+## P1 — Plan, timeline, and the bar-snap algorithm
+
+**Goal:** correct time arithmetic and a `--dry-run` that explains itself. No
+audio yet.
+
+### P1.1 Spec schema (`src/plan/schema.mjs`, zod)
+
+```
+name, label, reps, work, rest, leadIn, coolDown,
+style (techno|house|dnb|bells-only),
+bpm?, snap (bool, default true), bpmTolerance (default 6),
+halfway ( { frac: 0.5 } | { sec: 20 } | off ),
+voice ( { enabled, provider, model, voiceId, speed } ),
+cues ( { intro, boundary, midpoint, countdown, progress, encouragement, outro } ),
+mix ( { musicGainDb, voiceGainDb, duckDb, targetLufs, format: 'mp3' } )
+```
+
+`work`, `rest`, `leadIn`, `coolDown` and the halfway offset accept decimal
+seconds (`22.5`) and are stored as exact rationals.
+
+### P1.2 Timeline (`src/plan/timeline.mjs`)
+
+**Single source of truth for all time arithmetic.** Music generation, voice
+placement, bell placement and the cue sheet all consume this one structure —
+nothing else computes seconds.
+
+```js
+{ segments: [ { kind, index, rep, total, startSec, endSec, durationSec } ],
+  workSpans, restSpans, cues: [ { id, atSec, ... } ] }
+```
+
+Required behaviours:
+
+- `reps === 1` with no rest → single continuous work span, no rest bells.
+- `rest === 0` → continuous work with periodic progress cues (EMOM-style).
+- `leadIn`/`coolDown === 0` → no lead-in/outro bells.
+- Boundary cues derived, never hand-placed: work start, work midpoint, work end.
+- Every cue carries `deadline` = next boundary, so phrase eligibility can be
+  checked against available room.
+
+### P1.3 Bar-snap algorithm (`src/plan/snap.mjs`)
+
+Goal: choose a bar length `L` such that every work and rest interval is a whole
+number of bars, and `BPM = 240 / L` lands near the style's target.
+
+```
+L  = g / k            for integer k ≥ 1
+g  = gcd(work, rest)  (exact rational gcd)
+BPM = 240 / L = 240k / g
+work bars = work / L = k · (work / g)      always an integer
+rest bars = rest / L = k · (rest / g)      always an integer
+```
+
+Search `k` over the integers that put `BPM` inside the style's accepted range,
+then score:
+
+1. **Primary:** `|BPM - target|` — smallest wins.
+2. **Secondary (tiebreak):** bonus if `leadIn / L` and `coolDown / L` are also
+   integers.
+3. **Tertiary:** prefer a round BPM.
+
+This yields at least one candidate always (`k = 1` is valid for any `g`), so the
+failure mode is only "all candidates are outside the BPM range" — in which case
+fall back to `snap: false`, pick the style's default BPM, and warn.
+
+Worked examples:
+
+| work / rest | g | best k | BPM | L (s) | work bars | rest bars |
+| --- | --- | --- | --- | --- | --- | --- |
+| 45 / 15 | 15 | 8 | 128 | 1.875 | 24 | 8 |
+| 45 / 15 (leadIn 5, coolDown 15) | 15 | 9 | 144 | 1.667 | 27 | 9 |
+| 40 / 20 | 20 | 11 | 132 | 1.818 | 22 | 11 |
+| 20 / 10 | 10 | 5 | 120 | 2.0 | 10 | 5 |
+| 45 / 15 @ DnB | 15 | 11 | 176 | 1.364 | 33 | 11 |
+
+Edge case to handle explicitly: `work=50, rest=7` → `g = 1` → `BPM = 240k`,
+every candidate out of range → fall back and warn. Must not crash.
+
+Unit tests cover: every work/rest span is a whole number of bars; the midpoint
+lands on a beat; `gcd` over decimals; the out-of-range fallback.
+
+### P1.4 CLI surface and `--dry-run`
+
+```
+itm render --reps 12 --work 45 --rest 15 [--preset ...] [flags]
+itm presets list
+itm phrases list [--category ...] [--json]
+itm voices list | warm
+itm preview ...
+itm preflight
+```
+
+`--dry-run` prints the resolved spec, the segment table, the derived cue sheet
+with exact timestamps, the chosen BPM/L with `snapped: true|false`, and the
+Strudel code that *would* be rendered. This is the main debugging surface for
+the whole project — it gets built early and used at every later phase.
+
+Exit criterion: `itm render --reps 8 --work 45 --rest 15 --dry-run` produces a
+correct, readable cue sheet at BPM 128.
+
+---
+
+## P2 — Phrase catalogue and TTS
+
+**Goal:** the content layer, complete and cached. Highest value per unit of
+effort, and independent of the music engine.
+
+### P2.1 Catalogue (`content/catalogue.json`)
+
+Seeded from `content/catalogue.seed.json` (already written — the brainstorm
+output, minus the `form` category per D2).
+
+Schema:
+
+```json
+{ "id": "enc.strong_work", "category": "encouragement",
+  "text": "Strong work.", "weight": 1.0,
+  "minRestSec": 8, "maxDurationSec": 4.0,
+  "onlyAtRep": null, "notAfterRep": null }
+```
+
+`minRestSec` and `maxDurationSec` are the eligibility engine from the original
+brief — a phrase is a *candidate* only if it fits the slot. Encouragement is
+gated on `minRestSec: 8` so short rests stay silent rather than getting clipped.
+
+### P2.2 Templates and numbers (`src/content/`)
+
+- Template expansion for `{label}` `{n}` `{total}` `{remaining}` `{work}` `{rest}`.
+- **Number-to-words** (`numbers.mjs`). Never hand a digit to TTS — "45" and
+  "forty-five" are read inconsistently across engines, and the intro is the one
+  line the user most needs to trust.
+- Selection (`select.mjs`): filter by eligibility → weight → pick without
+  immediate repetition → fill slots. Progress slots are **not** randomised; they
+  are derived facts (`Halfway there`, `Two rounds left`).
+
+### P2.3 Batch synthesis with cache (`src/tts/`, `src/audio/voices-cache.mjs`)
+
+- Provider interface: `synthesise(text, { voice, speed }) -> Promise<RawAudio>`
+  (a transformers.js `RawAudio`: `{ audio: Float32Array, sampling_rate }`).
+- `kokoro.mjs` (default), `edge.mjs`, `sapi.mjs` (Windows `System.Speech`,
+  zero-install last resort), `openrouter.mjs` (stub for D1's paid upgrade).
+- Cache key = `sha256(provider|model|voice|speed|normalisedText)` via
+  `src/util/hash.mjs`. Re-running `render` re-uses clips and never touches the
+  network.
+- `itm voices warm` pre-renders a category or the whole catalogue.
+- `itm voices list` reads `node_modules/kokoro-js/voices/*.bin`. **Do not call
+  `kokoro-js`'s own `list_voices()`**: it console.tables and returns `undefined`,
+  which breaks the no-logging rule in AGENTS.md, and its table omits 26 of the
+  54 shipped voices.
+- Budget for ~1x realtime synthesis. A 12-round track is roughly 40 s of speech,
+  so ~40 s of batch time. Another reason TTS stays a batch step.
+
+### P2.4 `voices preview`
+
+Speak a handful of catalogue lines through the chosen voice so the voice choice
+can be auditioned before committing to a full track. Answers D1's "which voice"
+question empirically rather than by ear from a model card.
+
+Exit criterion: `itm voices warm --category encouragement` renders, and a second
+`render --dry-run` reports `cache_hits` rather than `cache_misses`.
+
+---
+
+## P3 — Bells, mixing, and the bells-only milestone
+
+**Goal:** a complete, usable track with **no music engine**. This is the "simpler
+track" from the original brief and it is a genuine deliverable, not a
+placeholder — it de-risks the mixing pipeline before Strudel is involved.
+
+### P3.1 `src/audio/dsp.mjs`
+
+WAV read/write (16-bit int and 32-bit float), resample, envelope, soft clip,
+and a deterministic PRNG (seeded, so a given seed always yields the same track).
+
+**A resampler is required, not optional.** Kokoro emits 24 kHz mono
+(`docs/p0-findings.md`), so speech arrives at a different rate than the 44.1 kHz
+Strudel render and must be converted before mixing.
+
+Writes must handle both int16 PCM and 32-bit float WAV, because Strudel's
+renderer emits int16 and `kokoro-js`'s `.save()` emits float.
+
+### P3.2 Bell synthesis (`src/audio/bells.mjs`)
+
+Four distinct cues, each needing its own timbre so they are separable by ear
+while moving (see D4 and Q2):
+
+| Cue | Character |
+| --- | --- |
+| work start | single bright bell, ~880 Hz fundamental, fast attack |
+| work end / rest start | **double** low bell, ~440 Hz |
+| interval midpoint | **double ping**, high and short (~1320 Hz) |
+| countdown | short neutral beep |
+
+Synthesis: additive sines with inharmonic partials and exponential decay —
+classic bell ratios rather than a pure sine.
+
+### P3.3 Drum pack (`src/audio/drums.mjs`)
+
+Kick, clap, closed hat, open hat, rim, perc — each a small deterministic DSP
+function writing a WAV into `cache/drums/`. Kick is a pitch-swept sine with a
+click transient; hats are filtered noise with short decay.
+
+### P3.4 Mixing (`src/audio/mix.mjs`, `ffmpeg.mjs`)
+
+`ffmpeg-static` binary, or a system `ffmpeg` if the user prefers.
+
+Filtergraph: base music → per-clip `adelay` + `amix`; `sidechaincompress` so
+**voice ducks the music** (`--duck-db`, default -9) while **bells do not duck** —
+ducking on bells would feel like the music is pumping under every boundary;
+`loudnorm` to the target LUFS; `libmp3lame` at 192 kbps.
+
+Alongside each MP3, write a cue-sheet manifest JSON (timestamp, cue id, spoken
+text) so a run stays inspectable without the audio.
+
+### P3.5 Genre stub
+
+`bells-only` wired through as a real style, proving the style interface before
+three real styles depend on it.
+
+Exit criterion: `itm render --reps 8 --work 45 --rest 15 --style bells-only`
+produces a listenable MP3 with correct bells at 0:00, and every work boundary.
+
+---
+
+## P4 — Strudel music
+
+**Goal:** real music, bar-aligned to the interval structure.
+
+### P4.1 Generator (`src/music/generate.mjs`)
+
+Walks the timeline and emits a Strudel code string. One cycle = one bar, via
+`setcpm(bpm * 4 / 60)`.
+
+The arrangement is **generated per bar from the timeline**, not looped. That is
+what lets the track change at the right moment:
+
+- Build/riser during the final bars of rest.
+- Drop the arrangement at each work start.
+- Thin it out during rest (drop the kick, keep hats — audible relief).
+- Full arrangement through the final work interval.
+- Outro tail in `coolDown`.
+
+### P4.2 Styles (`src/music/styles/{techno,house,dnb}.js`)
+
+Each exports `{ targetBpm, bpmRange, voices }` where a voice is a Strudel
+pattern expression (kick, sub bass, hats, stabs, pads). Shared helpers in
+`styles/common.mjs` for Euclidean rhythms and bar-aligned variation.
+
+Drums route through the P3.3 local pack via
+`samples({ bd: 'kick.wav', … }, baseUrl)` — no network (D8).
+
+### P4.3 Renderer (`src/music/render.mjs`)
+
+Playwright + Chromium + the P0.1 harness.
+
+**Segmentation is mandatory, not an optimisation.** Render cost is quadratic in
+segment length (measured: 60 s of audio took 88 s of wall time; 300 s crashed the
+renderer outright). Render in ~20 s slices, each on a **fresh page** — re-entrancy
+is broken despite `renderPatternAudio` returning successfully.
+
+Three details that are not optional:
+
+1. **Segment by whole bars, not by seconds.** A 20 s slice at 128 BPM is 10.67
+   bars, which puts seams mid-bar. Choose a bar count targeting ~20 s so every
+   seam lands on a bar line and the cycle maths stays integer-exact.
+2. **Asymmetric padding.** Pad the right side of every slice except the last, and
+   the left side of every slice except the first. A left pad on the first slice
+   starts at negative cycle and adds audio a continuous render would not have.
+3. **Trim the pad in frames**, not cycles. Trim errors silently produce a
+   length-mismatched file.
+
+Join quality measured at 70 dB SNR across the seam — indistinguishable from the
+render's own LSB noise.
+
+Exit criterion: a 12-round techno track whose kick enters exactly on the work
+bell and whose arrangement thins during every rest.
+
+---
+
+## P5 — Polish and documentation
+
+- Preset files (`presets/*.json`): `emom-45-15`, `tabata-20-10`,
+  `classic-hiit-45-15`, `sprint-30-15`, `long-90-60`, `pyramid-40-20`.
+- `--drums dirt` mode, cached locally on first use — the D8 follow-up.
+- `README.md`: every subcommand, every flag, worked examples, the audio
+  vocabulary (which bell means what), and a troubleshooting section built from
+  real `preflight` failures.
+- Resolve Q1–Q4 from `docs/decisions.md`.
+- CI-less test suite green: `npm test`.
+
+---
+
+## Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| ~~Chromium `OfflineAudioContext` memory ceiling~~ | ~~P4 blocked~~ | **Resolved in P0**: memory is not the binding constraint, time is. Quadratic cost → mandatory ~20 s segmentation |
+| `renderPatternAudio` global audio state is not re-entrant | Multi-segment renders fail | **Confirmed in P0.** Returns success anyway. Fresh page per render |
+| Segment joins drop notes ringing across the boundary | Audible clicks at every seam | **Confirmed in P0.** `queryArc` filters on onset. Fixed by asymmetric padding; measured 70 dB |
+| Kokoro first-run weight download is slow | Poor first impression | `preflight` reports cache state; document one-time cost |
+| Midpoint ping not distinguishable from boundary bells while moving | Cue is useless | Distinct timbre (P3.2); audition during exercise, not at a desk |
+| Synthesized drums sound wrong | Track is unpleasant | D8 makes this explicitly revisitable; `--drums dirt` planned |
+| Snapped BPM lands far from genre character | Wrong-feeling music | `--bpm` override + `snapped: false` warning |
+| Kokoro emits 24 kHz, music renders at 44.1 kHz | Mixing artefacts if ignored | Resampler in `dsp.mjs` (P3.1) |
+
+## Definition of done for the prototype
+
+1. `itm render --reps N --work S --rest T` produces an MP3 whose interval
+   boundaries coincide with audible bar lines.
+2. Bells mark every work start, work end, and interval midpoint.
+3. Voice delivers the intro, ~4–8 encouragement/progress lines, and an outro.
+4. Re-running the same command produces a bit-identical MP3 from cache.
+5. `README.md` lets someone unfamiliar reproduce a track from scratch.

@@ -1,0 +1,172 @@
+# Decisions
+
+Captured from the design discussion on 2026-10-06. This file is the record of
+*why* the prototype is shaped the way it is. Superseded decisions should be
+struck through rather than deleted, so the reasoning stays legible.
+
+Status key: `accepted` = build to this, `open` = revisit during the phase noted.
+
+---
+
+## D1 — TTS provider: Kokoro for the prototype
+
+**Status:** accepted (revisitable at P2)
+
+Kokoro-82M via `kokoro-js`, running in-process in Node (`device: "cpu"`).
+Apache-2.0, ~82M params, 28 English voices, `speed` control, fully offline after
+a one-time weight download.
+
+Rationale: it is genuinely free, which unblocks the prototype, and the
+*architecture* does not depend on the choice — all TTS goes through one provider
+interface.
+
+Constraints this decision carries:
+
+- **Batch, not inline.** The user is happy for TTS to be a separate one-off step.
+  The pipeline is therefore `voices warm` (batch synthesis into a content-hash
+  cache) followed by `render` (mix only). A render never calls the network.
+- **Paid upgrade is acceptable if not ridiculous.** `openai/gpt-audio-mini` via
+  OpenRouter costs $0.60/M input and $2.40/M output. A 20-minute track with ~30
+  announcements is roughly 400 words ≈ 600 tokens ≈ **$0.002**. That is not
+  ridiculous, so an `openrouter` provider is a planned provider — not a priority.
+
+Rejected alternatives:
+
+| Option | Why not |
+| --- | --- |
+| OpenCode Zen TTS | **Does not exist.** All 75 Zen models are text LLMs. No audio-output model is published. |
+| Free OpenRouter audio models | Only `google/lyria-3-pro-preview` / `lyria-3-clip-preview` are $0, and they are text→**music** generation, not speech. |
+| `edge-tts` | Very natural and free with no key, but needs network at synthesis time. Kept as an optional provider, not the default. |
+
+## D2 — Workout-agnostic output: no form cues
+
+**Status:** accepted
+
+The tool must not assume what exercise is being performed. The `form` category
+(`core tight`, `stay light on your feet`, `breathe through it`) was proposed in
+the original brainstorm and has been **removed** from the catalogue.
+
+Consequences that must hold across the whole codebase:
+
+- No phrase may name a body part, movement, or training discipline as an
+  instruction.
+- Nothing infers the exercise from the interval numbers. `45/15` is not assumed
+  to be HIIT, EMOM, or Tabata.
+- The intro announces *structure only*, via a `--label` string the user supplies.
+  Default `label` is `interval workout`.
+- Genre, tempo, and interval arithmetic are the only things the tool knows.
+
+## D3 — Bells at boundaries, sparse voice
+
+**Status:** accepted
+
+Bells are the primary work/rest boundary signal. Voice is reserved for things a
+bell cannot convey. This is the "not too chatty" constraint, encoded as a
+placement policy rather than left to a `--verbose` flag.
+
+Default placement:
+
+| Cue | Default signal |
+| --- | --- |
+| `t = 0` | intro voice |
+| lead-in final 3s | countdown voice or beeps |
+| **work start** | **single bright bell** |
+| work midpoint | **double ping** (+ optional voice, off by default) |
+| **work end / rest start** | **double low bell** |
+| during rest | sparse encouragement voice |
+| final round warning | voice, at the last work start |
+| track 50% complete | voice (`halfway there`) |
+| after final work | outro voice |
+
+Believed-about-chat-level: roughly **4–8 spoken clips** for a 12-round track.
+Achievable because progress and encouragement share slots rather than stacking.
+
+## D4 — Two distinct "halfway" concepts
+
+**Status:** accepted
+
+The original brief listed *"halfway to go"* alongside *"half time notification at
+20s into a 40s work interval"*. These are different signals and are modelled
+separately, because conflating them produces confusing announcements.
+
+- **`intervalMidpoint`** — a bell/ping at the temporal midpoint of *one* work
+  interval (`work / 2`). Purely navigational: "you are halfway through this rep".
+  Default signal is a **double ping**, distinct from the boundary bells.
+  Overridable as an absolute offset: `--halfway-sec 20`.
+- **`trackHalfway`** — a voice cue when ~50% of the *rounds* are complete
+  (`halfway there`). Motivational and progress-flavoured, not navigational.
+
+Both are independently toggleable.
+
+## D5 — BPM snapped so intervals land on bar lines
+
+**Status:** accepted
+
+Interval boundaries must coincide with bar boundaries, so the arrangement can
+change musically at exactly the moment the workout does.
+
+Consequences:
+
+- Tempo is **derived from the interval arithmetic**, not chosen freely. See the
+  algorithm in `docs/execution-plan.md` §P1.3.
+- `--bpm` remains available as an override. When overridden, snapping becomes
+  best-effort and the render records `snapped: false` and warns.
+- Genre presets supply a *target* BPM that the snap algorithm searches near, not
+  a fixed value.
+
+## D6 — Genres: techno, house, drum & bass
+
+**Status:** accepted for the prototype
+
+Three styles in `src/music/styles/`. Target BPM ranges:
+
+| Style | Target BPM | Notes |
+| --- | --- | --- |
+| `techno` | 126–140 | four-on-the-floor, driving offbeat bass, builds during rest |
+| `house` | 120–126 | four-on-the-floor, offbeat chord stabs, swung hats |
+| `dnb` | 170–176 | breakbeat, half-time feel, sub + reese bass |
+
+`bells-only` is also required as a genre since D3 makes bells-first a real
+product (see the bells-only milestone at P3).
+
+## D7 — Output format: MP3
+
+**Status:** accepted
+
+`out/<name>.mp3`, `libmp3lame`, 192 kbps stereo, via `ffmpeg-static` (no system
+ffmpeg install required). WAV is an intermediate only and is not retained by
+default.
+
+Rationale: everything is reproducible from code, so archival fidelity is not a
+requirement at prototype stage. A cue-sheet JSON manifest ships alongside each
+track so the run is inspectable even without the audio.
+
+## D8 — Drums: locally synthesized pack
+
+**Status:** accepted (revisit after first full track)
+
+Drum one-shots are generated by our own DSP in `src/audio/drums.mjs` and served
+to Strudel from a local path. Zero network at render time, fully deterministic.
+
+Known limitation to revisit: synthesized drums will not match the character of
+the official `tidalcycles/dirt-samples` pack. A `--drums dirt` mode that loads the
+real pack (and caches it locally on first use) is the intended follow-up.
+
+## D9 — No UI; CLI + documentation only
+
+**Status:** accepted
+
+Scripts only. The interface is `itm <subcommand> --flags`, and every flag is
+documented in `README.md` with a worked example. `README.md` is written at P4 and
+is a deliverable, not an afterthought.
+
+---
+
+## Open questions
+
+| # | Question | Resolve by |
+| --- | --- | --- |
+| Q1 | Encouragement deterministic per-rep, or shuffled per session under `--seed`? | P2 |
+| Q2 | Does the midpoint ping need its own timbre, or can it reuse the work-start bell? | P3 (ear) |
+| Q3 | Should `--label` also drive the filename, or stay purely spoken? | P4 |
+| Q4 | Loudness target: `-14 LUFS` (streaming-safe) vs punchier `-9 LUFS` (workout, gym speakers)? | P3 |
