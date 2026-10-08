@@ -65,8 +65,15 @@ export function dirtDir() {
   return path.join(paths.drums(), 'dirt');
 }
 
+/**
+ * Flat cache layout: the basename only, not the upstream subdirectory.
+ *
+ * `dirtSampleMap` hands these names to Strudel as `samples({ bd: 'BD0050.WAV' },
+ * baseUrl)` with baseUrl at the cache root, so the file has to sit directly in
+ * that directory. Keeping the upstream subdirectory here would 404 at render time.
+ */
 export function dirtPathFor(name) {
-  return path.join(dirtDir(), DIRT_PACK[name]);
+  return path.join(dirtDir(), path.basename(DIRT_PACK[name]));
 }
 
 /** Which voices are already cached. */
