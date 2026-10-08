@@ -21,7 +21,7 @@ function overridesFrom(command) {
     if (command.getOptionValueSource(key) === 'cli') overrides[target] = raw[key];
   };
 
-  for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'name', 'label', 'style', 'bpm', 'bpmTolerance', 'seed', 'out'])
+  for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'name', 'label', 'style', 'drums', 'bpm', 'bpmTolerance', 'seed', 'out'])
     copy(key);
   copy('snap');
 

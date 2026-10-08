@@ -14,6 +14,7 @@ import {
   dbToGain,
   resample,
 } from './dsp.mjs';
+import { log } from '../util/logger.mjs';
 
 /**
  * Locally synthesized drum pack (D8).
@@ -209,6 +210,39 @@ export function renderDrumSet({ sampling_rate = PROJECT_RATE, seed = 1 } = {}) {
     set[name] = renderDrum(name, { sampling_rate, seed: seed + name.length });
   }
   return set;
+}
+
+/**
+ * Load a drum kit by name.
+ *
+ * `dirt` is the tidalcycles kit (see dirt.mjs) and is the default once cached;
+ * `synth` is the locally synthesized pack, which needs no network and is fully
+ * deterministic. `auto` prefers dirt and falls back per voice, so a partial
+ * download or a missing network still yields a usable kit.
+ *
+ * @returns {Promise<{ kit: object, source: string, fellBack: string[] }>}
+ */
+export async function loadDrumKit({
+  source = 'auto',
+  sampling_rate = PROJECT_RATE,
+  seed = 1,
+  allowNetwork = true,
+} = {}) {
+  if (source === 'synth') {
+    return { kit: renderDrumSet({ sampling_rate, seed }), source: 'synth', fellBack: [] };
+  }
+  if (source !== 'dirt' && source !== 'auto') {
+    throw new Error(`unknown drum source "${source}". Use dirt, synth, or auto`);
+  }
+
+  const dirt = await import('./dirt.mjs');
+  const { kit, missing } = await dirt.loadDirtKit({ sampling_rate, allowNetwork });
+  const fellBack = [...missing];
+
+  if (source === 'dirt' && missing.length) {
+    log.warn(`--drums dirt requested but ${missing.join(', ')} could not be loaded; mixed in their place`);
+  }
+  return { kit, source: 'dirt', fellBack };
 }
 
 /** Filenames written to the drum cache, mapped to the ids Strudel will use. */

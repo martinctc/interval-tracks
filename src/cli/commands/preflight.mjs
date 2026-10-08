@@ -86,6 +86,22 @@ async function checkContent() {
   };
 }
 
+async function checkDirtKit() {
+  const { cachedVoices, DIRT_PACK, dirtComplete } = await import('../../audio/dirt.mjs');
+  const have = cachedVoices();
+  const total = Object.keys(DIRT_PACK).length;
+  if (dirtComplete()) {
+    return { name: 'drums', ok: true, detail: `dirt-samples cached (${have.length}/${total} voices)` };
+  }
+  return {
+    name: 'drums',
+    ok: true,
+    warn: true,
+    detail: `dirt-samples ${have.length ? `${have.length}/${total}` : 'not cached'}`,
+    fix: 'Fetched on first render that needs music (~426 KB). Use --drums synth for no network.',
+  };
+}
+
 const SYMBOL = { ok: 'OK  ', fail: 'FAIL', warn: 'WARN' };
 
 export async function preflight() {
@@ -94,6 +110,7 @@ export async function preflight() {
     checkFfmpeg(),
     await checkChromium(),
     await checkKokoroCache(),
+    await checkDirtKit(),
     await checkContent(),
   ];
 

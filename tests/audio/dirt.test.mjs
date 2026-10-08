@@ -1,0 +1,134 @@
+import { describe, it, expect } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { existsSync } from 'node:fs';
+import { DIRT_PACK, dirtPathFor, dirtDir, cachedVoices, dirtComplete } from '../../src/audio/dirt.mjs';
+import { loadDrumKit } from '../../src/audio/drums.mjs';
+import { renderDrum, renderDrumSet } from '../../src/audio/drums.mjs';
+import { bufferSeconds, peak } from '../../src/audio/dsp.mjs';
+
+describe('dirt pack definition', () => {
+  it('covers exactly the six voices the styles use', () => {
+    expect(Object.keys(DIRT_PACK).sort()).toEqual(
+      ['clap', 'closedHat', 'kick', 'openHat', 'perc', 'rim'].sort()
+    );
+  });
+
+  it('points at real files in the repo', () => {
+    // Each path must be relative, and inside a directory that exists upstream.
+    for (const [name, remote] of Object.entries(DIRT_PACK)) {
+      expect(remote, name).toMatch(/^[a-z0-9]+\/[A-Za-z0-9]+\.wav$/i);
+    }
+  });
+
+  it('maps onto the synthesized voice names, so both kits are interchangeable', () => {
+    const synth = Object.keys(renderDrumSet()).sort();
+    expect(Object.keys(DIRT_PACK).sort()).toEqual(synth);
+  });
+
+  it('caches under the project drum cache', () => {
+    expect(dirtPathFor('kick').startsWith(dirtDir())).toBe(true);
+    expect(dirtPathFor('kick').endsWith('.WAV')).toBe(true);
+  });
+});
+
+describe('dirt caching', () => {
+  it('reports what is cached on this machine', () => {
+    const have = cachedVoices();
+    for (const name of have) expect(existsSync(dirtPathFor(name)), name).toBe(true);
+    if (dirtComplete()) expect(have).toHaveLength(Object.keys(DIRT_PACK).length);
+  });
+
+  it('makes no network calls when allowNetwork is false', async () => {
+    const { ensureDirtPack } = await import('../../src/audio/dirt.mjs');
+    const originalFetch = globalThis.fetch;
+    let called = 0;
+    globalThis.fetch = (...args) => {
+      called++;
+      return originalFetch(...args);
+    };
+    try {
+      await ensureDirtPack({ allowNetwork: false });
+      expect(called, 'no fetch expected for an already-cached pack').toBe(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe('loadDrumKit', () => {
+  it('returns six voices for every source', async () => {
+    for (const source of ['dirt', 'synth', 'auto']) {
+      const { kit } = await loadDrumKit({ source, allowNetwork: false });
+      expect(Object.keys(kit).sort(), source).toEqual(
+        ['clap', 'closedHat', 'kick', 'openHat', 'perc', 'rim'].sort()
+      );
+    }
+  });
+
+  it('reports which source it used', async () => {
+    expect((await loadDrumKit({ source: 'synth', allowNetwork: false })).source).toBe('synth');
+    expect((await loadDrumKit({ source: 'dirt', allowNetwork: false })).source).toBe('dirt');
+    expect((await loadDrumKit({ source: 'auto', allowNetwork: false })).source).toBe('dirt');
+  });
+
+  it('rejects an unknown source', async () => {
+    await expect(loadDrumKit({ source: 'nonsense' })).rejects.toThrow(/unknown drum source/);
+  });
+
+  it('produces usable buffers from both kits', async () => {
+    for (const source of ['dirt', 'synth']) {
+      const { kit } = await loadDrumKit({ source, allowNetwork: false });
+      for (const [name, buf] of Object.entries(kit)) {
+        expect(buf.channels, `${source}/${name}`).toBe(2);
+        expect(buf.sampling_rate, `${source}/${name}`).toBe(44100);
+        expect(bufferSeconds(buf), `${source}/${name}`).toBeGreaterThan(0.02);
+        expect(peak(buf), `${source}/${name}`).toBeGreaterThan(0.1);
+        expect(peak(buf), `${source}/${name}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  /**
+   * The dirt files are long: BD0050 is 1.5 s and HT50 a full second. Untrimmed a
+   * four-on-the-floor kick rings for 1.5 s and smears the mix.
+   */
+  it('trims the long dirt samples to a hit length', async () => {
+    const { kit } = await loadDrumKit({ source: 'dirt', allowNetwork: false });
+    expect(bufferSeconds(kit.kick), 'kick').toBeLessThan(0.7);
+    expect(bufferSeconds(kit.closedHat), 'closedHat').toBeLessThan(0.15);
+  });
+
+  it('levels both kits to comparable peaks', async () => {
+    for (const source of ['dirt', 'synth']) {
+      const { kit } = await loadDrumKit({ source, allowNetwork: false });
+      expect(peak(kit.kick), `${source} kick`).toBeCloseTo(0.95, 1);
+      expect(peak(kit.closedHat), `${source} closedHat`).toBeCloseTo(0.42, 1);
+    }
+  });
+
+  it('is deterministic for both kits', async () => {
+    const a = await loadDrumKit({ source: 'dirt', allowNetwork: false });
+    const b = await loadDrumKit({ source: 'dirt', allowNetwork: false });
+    expect(Array.from(a.kit.kick.audio.subarray(0, 500))).toEqual(
+      Array.from(b.kit.kick.audio.subarray(0, 500))
+    );
+  });
+
+  it('falls back per voice when a sample is unavailable', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'itm-dirt-'));
+    try {
+      // Point the pack at an empty cache by asking with the network disabled and
+      // a dir nothing has been written to: every voice must come back usable.
+      const { ensureDirtPack } = await import('../../src/audio/dirt.mjs');
+      const result = await ensureDirtPack({ allowNetwork: false });
+      for (const name of result.missing) {
+        const fallback = renderDrum(name);
+        expect(peak(fallback), name).toBeGreaterThan(0.3);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -49,6 +49,7 @@ export function buildProgram() {
     .option('-n, --name <name>', 'name used in the output filename')
     .option('--label <text>', 'spoken in the intro; keeps output workout-agnostic', 'interval workout')
     .option('-s, --style <style>', `music style (${STYLE_NAMES.join(', ')})`, 'techno')
+    .option('--drums <source>', 'drum kit: auto | dirt | synth', 'auto')
     .option('-b, --bpm <bpm>', 'force a tempo, disabling bar snapping')
     .option('--no-snap', 'disable bar snapping and use the style default tempo')
     .option('--bpm-tolerance <bpm>', 'how far from the style target to move for whole-bar alignment', '6')

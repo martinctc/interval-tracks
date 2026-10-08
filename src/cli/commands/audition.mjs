@@ -1,8 +1,8 @@
 import { Command } from 'commander';
 import path from 'node:path';
 import { createBuffer, conform, mixInto, normalise, writeWavFile, bufferSeconds } from '../../audio/dsp.mjs';
-import { renderBell, renderBellSet, BELL_SPECS, BELL_VOCABULARY } from '../../audio/bells.mjs';
-import { renderDrumSet, DRUM_NAMES } from '../../audio/drums.mjs';
+import { renderBell, BELL_SPECS, BELL_VOCABULARY } from '../../audio/bells.mjs';
+import { loadDrumKit, DRUM_NAMES } from '../../audio/drums.mjs';
 import { encodeMp3, ffmpegAvailable } from '../../audio/ffmpeg.mjs';
 import { VoiceCache } from '../../audio/voices-cache.mjs';
 import { ensureDir } from '../../util/fs.mjs';
@@ -103,26 +103,37 @@ async function buildCueReel(cache, spec, sampling_rate) {
   return { buffer: track, items };
 }
 
-/** 2. The drum kit: two bars of each voice at the style tempo, so it is judged musically. */
-async function buildDrumReel(spec, sampling_rate) {
-  const kit = renderDrumSet({ sampling_rate });
+/** 2. The drum kit: two bars of each voice, both kits, so they can be compared. */
+async function buildDrumReel(spec, sampling_rate, sources) {
   const beatSec = 60 / Number(spec.style === 'dnb' ? 174 : 128);
   const barSec = beatSec * 4;
-  const names = Object.keys(kit);
-  const track = reel(names.length * (barSec * 2) + 0.5, sampling_rate);
 
-  names.forEach((name, i) => {
-    const base = 0.25 + i * barSec * 2;
-    const hit = conform(kit[name], { sampling_rate, channels: 2 });
-    const pattern = name === 'kick' || name === 'clap' ? [0, 1, 2, 3] : [0, 2];
-    for (const bar of [0, 1]) {
-      for (const beat of pattern) {
-        mixInto(track, hit, { atSec: base + bar * barSec + beat * beatSec });
+  const blocks = [];
+  for (const source of sources) {
+    const { kit, source: used, fellBack } = await loadDrumKit({ source, sampling_rate, seed: spec.seed });
+    blocks.push({ kit, requested: source, used, fellBack });
+  }
+
+  const track = reel(blocks.length * Object.keys(blocks[0].kit).length * barSec * 2 + 0.5, sampling_rate);
+  const rows = [];
+
+  let cursor = 0.25;
+  for (const block of blocks) {
+    for (const [name, buffer] of Object.entries(block.kit)) {
+      const hit = conform(buffer, { sampling_rate, channels: 2 });
+      rows.push({ source: block.used, name, at: cursor });
+      const pattern = name === 'kick' || name === 'clap' ? [0, 1, 2, 3] : [0, 2];
+      for (const bar of [0, 1]) {
+        for (const beat of pattern) {
+          mixInto(track, hit, { atSec: cursor + bar * barSec + beat * beatSec });
+        }
       }
+      cursor += barSec * 2 + 0.35;
     }
-  });
+    cursor += 0.5;
+  }
   normalise(track, 0.95);
-  return { buffer: track, names, beatSec, barSec };
+  return { buffer: track, rows, beatSec, barSec };
 }
 
 /** 3. Voice samples: a few candidate voices reading the same lines. */
@@ -183,10 +194,14 @@ export async function audition(command) {
   // ---- 2. drums ----------------------------------------------------------
   log.info('');
   log.info('  2/4  building the drum kit (two bars of each voice)...');
-  const drums = await buildDrumReel(spec, sampling_rate);
-  made.push({ file: await save(drums.buffer, outDir, '2-drums', spec), what: 'each drum voice over two bars' });
-  for (const name of drums.names) {
-    log.info(`        ${pad(name, 20)} plays as "${DRUM_NAMES[name]}" in Strudel`);
+  const kits = (opts.kits ?? 'dirt,synth').split(',').map((s) => s.trim()).filter(Boolean);
+  const drums = await buildDrumReel(spec, sampling_rate, kits);
+  made.push({
+    file: await save(drums.buffer, outDir, '2-drums', spec),
+    what: `each drum voice over two bars, ${kits.join(' then ')}`,
+  });
+  for (const row of drums.rows) {
+    log.info(`        ${pad(`${row.source}/${row.name}`, 26)} plays as "${DRUM_NAMES[row.name]}" in Strudel`);
   }
 
   // ---- 3. voices ---------------------------------------------------------
@@ -246,6 +261,7 @@ export function registerAuditionCommand(program) {
     .option('-r, --reps <n>', 'rounds for the short track', '4')
     .option('-s, --style <style>', 'style, which sets the drum reel tempo', 'techno')
     .option('-v, --voice <ids>', 'comma-separated voice ids to compare', 'af_heart,af_bella,am_michael,bm_george')
+    .option('--kits <list>', 'comma-separated drum kits to compare', 'dirt,synth')
     .option('-o, --out-dir <dir>', 'output directory')
     .action(async (_options, command) => {
       process.exitCode = await audition(command);
