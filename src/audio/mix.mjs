@@ -10,7 +10,7 @@ import {
   writeWavFile,
 } from './dsp.mjs';
 import { encodeMp3 } from './ffmpeg.mjs';
-import { renderBellSet } from './bells.mjs';
+import { renderBell } from './bells.mjs';
 import { cacheFromSpec } from './voices-cache.mjs';
 import { ensureDir } from '../util/fs.mjs';
 import { log } from '../util/logger.mjs';
@@ -85,21 +85,19 @@ export function applyDuck(music, profile) {
  * Build the placement list: every clip with its start time, buffer and gain.
  *
  * @param {object} selection  from selectPhrases
- * @param {object} bells      bell name -> buffer, from renderBellSet
+ * @param {number} sampling_rate  render rate for the bells
  * @param {Array}  voiceBuffers Map of spoken text -> buffer
  */
-export async function buildPlacements({ selection, bellSet, voiceClips }) {
+export async function buildPlacements({ selection, sampling_rate, voiceClips }) {
   const placements = [];
 
   for (const bell of selection.bells) {
-    const buffer = bellSet[bell.bell];
-    if (!buffer) {
-      log.warn(`  skipping unknown bell "${bell.bell}" at ${bell.cue.atSec.toString()}s`);
-      continue;
-    }
+    // The countdown pitch depends on which of the three it is.
+    const buffer = renderBell(bell.bell, { sampling_rate, ordinal: bell.ordinal ?? null });
     placements.push({
       role: 'bell',
       name: bell.bell,
+      ordinal: bell.ordinal ?? null,
       atSec: bell.cue.atSec.toNumber(),
       buffer,
       gainDb: bellGainDb(bell.bell),
@@ -172,8 +170,7 @@ export async function mixTrack({ spec, timeline, selection, outFile, music = nul
     else missing.push(clip.text);
   }
 
-  const bellSet = renderBellSet({ sampling_rate });
-  const placements = await buildPlacements({ selection, bellSet, voiceClips });
+  const placements = await buildPlacements({ selection, sampling_rate, voiceClips });
 
   const master = createBuffer({ seconds: totalSeconds, sampling_rate, channels });
 

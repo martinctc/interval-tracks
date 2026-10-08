@@ -159,12 +159,25 @@ export const BELL_SPECS = {
 };
 
 /**
+ * Countdown pitch per ordinal.
+ *
+ * Three ticks at one pitch are just a buzz; what makes a count legible is the
+ * line climbing into the work bell. Ordinal 3 is lowest and ordinal 1 lands on
+ * 880 Hz, which is exactly the work-start bell's fundamental - so the count
+ * resolves rather than stopping.
+ */
+export const COUNTDOWN_FREQUENCIES = { 3: 660, 2: 770, 1: 880 };
+
+/**
  * Render one cue.
  *
  * @param {string} name  a key of BELL_SPECS
+ * @param {object} options
+ * @param {number} [options.ordinal]  for `countdown`, 3/2/1. Picks the pitch that
+ *   makes the three ticks read as a count rather than a buzz.
  * @returns {{ audio: Float32Array, sampling_rate: number, channels: number }}
  */
-export function renderBell(name, { sampling_rate = PROJECT_RATE } = {}) {
+export function renderBell(name, { sampling_rate = PROJECT_RATE, ordinal = null } = {}) {
   const spec = BELL_SPECS[name];
   if (!spec) {
     throw new Error(
@@ -172,9 +185,13 @@ export function renderBell(name, { sampling_rate = PROJECT_RATE } = {}) {
     );
   }
 
+  const fundamental = name === 'countdown' && ordinal && COUNTDOWN_FREQUENCIES[ordinal]
+    ? COUNTDOWN_FREQUENCIES[ordinal]
+    : spec.fundamental;
+
   const hit = () =>
     strike({
-      fundamental: spec.fundamental,
+      fundamental,
       tau: spec.tau,
       seconds: spec.seconds,
       partials: spec.partials,

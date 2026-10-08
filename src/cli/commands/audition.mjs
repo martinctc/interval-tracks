@@ -69,8 +69,33 @@ async function buildCueReel(cache, spec, sampling_rate) {
     items.push({ label, bell, name, start: cursor });
     cursor += bufferSeconds(label) + 0.28 + bufferSeconds(bell) + 0.85;
   }
+
+  // The countdown only means something as a sequence, and it is the one cue
+  // whose whole point is how the three relate to each other. Audition it as
+  // "three, two, one - go", ending on the work bell.
+  const seqLabel = await speak(cache, 'the whole countdown, then go', sampling_rate);
+  const seqStart = cursor;
+  let t = cursor + bufferSeconds(seqLabel) + 0.4;
+  const sequence = [];
+  for (const ordinal of [3, 2, 1]) {
+    sequence.push({
+      atSec: t,
+      buffer: conform(renderBell('countdown', { sampling_rate, ordinal }), { sampling_rate, channels: 2 }),
+    });
+    t += 0.55;
+  }
+  sequence.push({ atSec: t, buffer: conform(renderBell('workStart', { sampling_rate }), { sampling_rate, channels: 2 }) });
+  t += bufferSeconds(sequence.at(-1).buffer) + 0.6;
+  items.push({ label: seqLabel, name: 'countdownSequence', sequence, start: seqStart });
+  cursor = t + 0.4;
+
   const track = reel(cursor + 0.5, sampling_rate);
   for (const item of items) {
+    if (item.sequence) {
+      mixInto(track, item.label, { atSec: item.start, gainDb: -4 });
+      for (const beat of item.sequence) mixInto(track, beat.buffer, { atSec: beat.atSec });
+      continue;
+    }
     mixInto(track, item.label, { atSec: item.start, gainDb: -4 });
     mixInto(track, item.bell, { atSec: item.start + bufferSeconds(item.label) + 0.28 });
   }
@@ -148,6 +173,10 @@ export async function audition(command) {
   const cues = await buildCueReel(cueCache, spec, sampling_rate);
   made.push({ file: await save(cues.buffer, outDir, '1-cues', spec), what: 'each boundary cue, named aloud then sounded' });
   for (const item of cues.items) {
+    if (item.name === 'countdownSequence') {
+      log.info(`        ${pad(item.name, 20)} three rising ticks (660 -> 880 Hz) landing on the work bell`);
+      continue;
+    }
     log.info(`        ${pad(item.name, 20)} ${BELL_VOCABULARY[item.name]}`);
   }
 
