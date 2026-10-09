@@ -1,4 +1,4 @@
-import { bassline, chordNotes, HATS_OFFBEAT, MINOR } from './common.mjs';
+import { bassline, chordNotes, HATS_OFFBEAT, MINOR, db } from './common.mjs';
 
 /**
  * House.
@@ -27,7 +27,7 @@ export const house = {
 
     if (kind === 'intro') {
       return {
-        drums: [`s("~ hh ~ hh ~ hh ~ hh").gain(-15).lpf(1400)`],
+        drums: [`s("~ hh ~ hh ~ hh ~ hh").gain(${db(-15)}).lpf(1400)`],
         bass: [],
         chords: [],
       };
@@ -35,7 +35,7 @@ export const house = {
 
     if (kind === 'outro') {
       return {
-        drums: [`s("bd bd bd bd").gain(-11).lpf(800)`],
+        drums: [`s("bd bd bd bd").gain(${db(-11)}).lpf(800)`],
         bass: [],
         chords: [],
       };
@@ -45,18 +45,18 @@ export const house = {
       const open = barInSection >= barsInSection - 2;
       return {
         drums: [
-          `s("~ hh ~ hh ~ hh ~ hh").gain(-11)`,
-          open ? 's("~ ~ ~ ~ ~ ~ ~ oh").gain(-8)' : '',
+          `s("~ hh ~ hh ~ hh ~ hh").gain(${db(-11)})`,
+          open ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-8)})` : '',
         ].filter(Boolean),
-        bass: [`note("c2").s("sawtooth").decay(0.4).lpf(600).gain(-16)`],
-        chords: open ? [`noise().lpf(900).gain(-12).decay(0.2)`] : [],
+        bass: [`note("c2").s("sawtooth").decay(0.4).lpf(600).gain(${db(-16)})`],
+        chords: open ? [`noise().lpf(900).gain(${db(-12)}).decay(0.2)`] : [],
       };
     }
 
     if (kind === 'relief') {
       // Keep the groove, lose the sub. House rests are not a break in the music.
       return {
-        drums: [`s("hh hh hh hh hh hh hh hh").gain(-9)`, 's("~ ~ ~ cp ~ ~ ~ cp").gain(0.3)'],
+        drums: [`s("hh hh hh hh hh hh hh hh").gain(${db(-9)})`, 's("~ ~ ~ cp ~ ~ ~ cp").gain(0.3)'],
         bass: [],
         chords: [],
       };

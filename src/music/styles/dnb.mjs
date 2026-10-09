@@ -1,4 +1,4 @@
-import { bassline, chordNotes, euclid, KICK_HALF, SNARE, MINOR } from './common.mjs';
+import { bassline, chordNotes, euclid, KICK_HALF, SNARE, MINOR, db } from './common.mjs';
 
 /**
  * Drum and bass.
@@ -32,11 +32,11 @@ export const dnb = {
     const { barInSection, barsInSection, degree, seedIndex } = ctx;
 
     if (kind === 'intro') {
-      return { drums: [`s("hh hh hh hh hh hh hh hh").gain(-20).lpf(1200)`], bass: [], chords: [] };
+      return { drums: [`s("hh hh hh hh hh hh hh hh").gain(${db(-20)}).lpf(1200)`], bass: [], chords: [] };
     }
 
     if (kind === 'outro') {
-      return { drums: [`s("bd ~ ~ bd ~ ~ ~ ~").gain(-12).lpf(700)`], bass: [], chords: [] };
+      return { drums: [`s("bd ~ ~ bd ~ ~ ~ ~").gain(${db(-12)}).lpf(700)`], bass: [], chords: [] };
     }
 
     if (kind === 'build') {
@@ -44,11 +44,11 @@ export const dnb = {
       const snares = euclid(2 + barInSection, 8, seedIndex % 4);
       return {
         drums: [
-          `s("hh hh hh hh hh hh hh hh").gain(-12)`,
-          `s("${snaresAsSound(snares)}").gain(-8)`,
-          barInSection >= barsInSection - 2 ? 's("~ ~ ~ ~ ~ ~ ~ oh").gain(-9)' : '',
+          `s("hh hh hh hh hh hh hh hh").gain(${db(-12)})`,
+          `s("${snaresAsSound(snares)}").gain(${db(-8)})`,
+          barInSection >= barsInSection - 2 ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-9)})` : '',
         ].filter(Boolean),
-        bass: [`note("c1").s("sawtooth").decay(0.6).lpf(420).gain(-17)`],
+        bass: [`note("c1").s("sawtooth").decay(0.6).lpf(420).gain(${db(-17)})`],
         chords: [],
       };
     }
@@ -56,8 +56,8 @@ export const dnb = {
     if (kind === 'relief') {
       // Breakbeat drops away but the hats keep the tempo.
       return {
-        drums: [`s("hh hh hh hh hh hh hh hh").gain(-7)`, `s("${snaresAsSound(SNARE)}").gain(-6)`],
-        bass: [`note("c1").s("sine").decay(0.7).gain(-18)`],
+        drums: [`s("hh hh hh hh hh hh hh hh").gain(${db(-7)})`, `s("${snaresAsSound(SNARE)}").gain(${db(-6)})`],
+        bass: [`note("c1").s("sine").decay(0.7).gain(${db(-18)})`],
         chords: [],
       };
     }

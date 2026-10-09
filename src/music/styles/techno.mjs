@@ -1,4 +1,4 @@
-import { bassline, chordNotes, KICK_4, HATS_OFFBEAT, HATS_8TH, MINOR } from './common.mjs';
+import { bassline, chordNotes, KICK_4, HATS_OFFBEAT, HATS_8TH, MINOR, db } from './common.mjs';
 
 /**
  * Techno.
@@ -36,7 +36,7 @@ export const techno = {
     if (kind === 'intro') {
       // Filtered and distant: establishes the pulse before anything lands.
       return {
-        drums: [`s("~ hh ~ hh ~ hh ~ hh").gain(-16).lpf(1600)`],
+        drums: [`s("~ hh ~ hh ~ hh ~ hh").gain(${db(-16)}).lpf(1600)`],
         bass: [],
         chords: [],
       };
@@ -44,7 +44,7 @@ export const techno = {
 
     if (kind === 'outro') {
       return {
-        drums: [`s("bd bd bd bd").gain(-10).lpf(900)`],
+        drums: [`s("bd bd bd bd").gain(${db(-10)}).lpf(900)`],
         bass: [],
         chords: [],
       };
@@ -56,19 +56,19 @@ export const techno = {
       const cutoff = 700 + barInSection * 500;
       return {
         drums: [
-          `s("hh ~ hh ~ hh ~ hh").gain(-13).lpf(2200)`,
-          riserOn ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(-9)` : '',
+          `s("hh ~ hh ~ hh ~ hh").gain(${db(-13)}).lpf(2200)`,
+          riserOn ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-9)})` : '',
         ].filter(Boolean),
-        bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(-18)`],
-        chords: riserOn ? [`noise().lpf(${cutoff}).gain(-14).decay(0.2)`] : [],
+        bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(${db(-18)})`],
+        chords: riserOn ? [`noise().lpf(${cutoff}).gain(${db(-14)}).decay(0.2)`] : [],
       };
     }
 
     if (kind === 'relief') {
       // Kick out, hats continue. Audible rest without silence.
       return {
-        drums: [`s("hh ~ hh ~ hh ~ hh").gain(-8)`],
-        bass: [`note("c1").s("sine").decay(0.8).gain(-20)`],
+        drums: [`s("hh ~ hh ~ hh ~ hh").gain(${db(-8)})`],
+        bass: [`note("c1").s("sine").decay(0.8).gain(${db(-20)})`],
         chords: [],
       };
     }

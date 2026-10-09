@@ -168,10 +168,23 @@ export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, t
     chunks.push(parts.length === 1 ? parts[0] : `cat(${parts.join(', ')})`);
   }
 
+  const stack = chunks.length ? `stack(${chunks.join(',\n       ')})` : 'silence';
+  /**
+   * Shift the window to its absolute bar position.
+   *
+   * A windowed pattern puts its bars at cycles 0..(toBar-fromBar), but the
+   * renderer queries it at the slice's absolute cycles, tens of bars later.
+   * `late` takes cycles and one cycle is one bar, so the shift is exact and
+   * costs no arithmetic. Without it queryArc tiles the pattern to fill the
+   * window - measured 120 haps where 62 belonged - and the slice comes out
+   * louder and denser than the same bars rendered whole.
+   */
+  const positioned = fromBar > 0 ? `${stack}.late(${fromBar})` : stack;
+
   const code = [
     `setcpm(${bpm.toString()} / 4)`,
     sampleStmt,
-    chunks.length ? `stack(${chunks.join(',\n       ')})` : 'silence',
+    positioned,
   ].join('\n');
 
   return {

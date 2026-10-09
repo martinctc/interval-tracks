@@ -67,13 +67,13 @@ async function render({ code, cps, beginCycle = 0, endCycle, sampleRate = 44100 
  * the pattern, versus querying and scheduling it. They behave very differently -
  * a pattern can be cheap to evaluate and expensive to render, or the reverse.
  */
-window.__itmProfile = async ({ code, cps, endCycle }) => {
+window.__itmProfile = async ({ code, cps, endCycle, begin = 0 }) => {
   await ensureReady();
   const t0 = performance.now();
   const pattern = await evaluate(code, false, false);
   const t1 = performance.now();
   if (!pattern) return { evaluateMs: t1 - t0, ok: false };
-  const haps = pattern.queryArc(0, endCycle, { _cps: cps });
+  const haps = pattern.queryArc(begin, endCycle, { _cps: cps });
   const t2 = performance.now();
   const onsets = haps.filter((h) => h.hasOnset());
   return {

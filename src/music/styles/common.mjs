@@ -122,3 +122,17 @@ export function euclid(pulses, steps, rotation = 0) {
  * bars of a rest, and the first bar of work.
  */
 export const SECTION_KINDS = ['intro', 'build', 'work', 'drop', 'relief', 'outro'];
+
+/**
+ * Decibels to the linear multiplier Strudel's `gain` actually expects.
+ *
+ * `gain()` takes a linear multiplier, so `gain(-20)` amplifies by 20x and clips
+ * to full scale rather than attenuating - measured RMS 0.946 at peak 1.0, which
+ * made every quiet section louder than the mix and pinned every slice's peak at
+ * 1.0. The `db` suffix is not a way out: `gain(-20db)` fails to parse and
+ * `gain("-20dB")` lands a factor of ten high. Converting here keeps the style
+ * files readable in decibels and leaves no string parsing to Strudel.
+ */
+export function db(decibels) {
+  return Number((10 ** (decibels / 20)).toFixed(4));
+}

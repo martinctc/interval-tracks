@@ -165,6 +165,25 @@ All measured, not assumed. Details in `docs/p0-findings.md`.
   `preventDefault()` on `a[download]` clicks; do not wrap
   `document.createElement`, which superdough also uses.
 - **Filter names are `lpf` / `hpf` / `bpf`.** There is no `hcut`.
+- **`gain()` is a linear multiplier, not decibels.** `.gain(-20)` amplifies by
+  20x and clips to full scale — measured RMS 0.946 at peak 1.0, which made the
+  *quiet* sections the loudest thing in the mix and pinned every slice's peak at
+  1.0. The `db` suffix is not an escape: `gain(-20db)` fails to parse and
+  `gain("-20dB")` lands a factor of ten high. Use `db()` from
+  `src/music/styles/common.mjs`, which emits a plain number literal.
+- **A windowed pattern must be shifted to its absolute bar.** `generateMusic` emits
+  bars at cycles `0..toBar-fromBar`, but the renderer queries at the slice's
+  absolute cycles. `queryArc` does not clamp — it **tiles** the pattern across the
+  window (measured 120 haps where 62 belonged), so the slice comes out louder and
+  denser than the same bars rendered whole. `.late(fromBar)` fixes it; one cycle is
+  one bar, so the shift is exact.
+- **Slice index is not bar index.** In `MusicRenderer.render`, `i` counts slices
+  but the window must be `i * sliceBars`. Using `i` raw made every slice after the
+  first replay bars it had already played.
+- **Trim pads through `cps`.** The pad is in cycles; frames are
+  `padSeconds / cps * sampleRate`. Multiplying cycles straight by `sampleRate`
+  trimmed 0.53 s of a 1 s pad at 128 BPM, so every slice kept most of its pad and
+  the track came out 117 s instead of 105 s with every boundary drifting late.
 - Strudel has **no built-in drum samples**. `bd`/`sd`/`hh` are not in the sound
   map; drum audio must be synthesized (D8) and served from a local path via
   `samples({ bd: 'kick.wav' }, baseUrl)`.

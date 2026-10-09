@@ -3,7 +3,7 @@ import { parseSpec } from '../../src/plan/schema.mjs';
 import { buildTimeline } from '../../src/plan/timeline.mjs';
 import { defaultPreset, PRESET_NAMES } from '../../src/plan/presets.mjs';
 import { generateMusic, planSections, BUILD_BARS, VARY_EVERY_BARS, getStyle } from '../../src/music/generate.mjs';
-import { gridPattern, degreeToNote, chordNotes, euclid, MINOR } from '../../src/music/styles/common.mjs';
+import { gridPattern, degreeToNote, chordNotes, euclid, MINOR, db } from '../../src/music/styles/common.mjs';
 import { Rat } from '../../src/util/rational.mjs';
 import { wholeMultipleCount } from '../../src/util/rational.mjs';
 
@@ -219,6 +219,59 @@ describe('generateMusic', () => {
     // so four bars share one pattern rather than all four differing.
     expect(patterns.size).toBeGreaterThan(1);
     expect(patterns.size).toBeLessThanOrEqual(Math.ceil(music.totalBars / VARY_EVERY_BARS));
+  });
+});
+
+describe('db', () => {
+  it('converts decibels to a linear multiplier', () => {
+    expect(db(0)).toBe(1);
+    expect(db(-6)).toBeCloseTo(0.5012, 3);
+    expect(db(-20)).toBeCloseTo(0.1, 4);
+  });
+
+  it('never returns a negative multiplier', () => {
+    // gain() is linear, so a negative decibels value written as a bare number
+    // amplifies instead of attenuating. This is the whole reason db() exists.
+    for (const d of [-40, -20, -12, -8, -1]) expect(db(d), `${d}dB`).toBeGreaterThan(0);
+  });
+});
+
+describe('generated gains', () => {
+  it('emits only positive numeric gains, never a bare negative number', () => {
+    // Regression: `.gain(-20)` was a 20x amplification that clipped every slice to
+    // full scale and made the quiet sections the loudest thing in the mix.
+    for (const name of ['techno', 'house', 'dnb']) {
+      const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
+      const code = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
+      const gains = [...code.matchAll(/\.gain\((-?[\d.]+)\)/g)].map((m) => Number(m[1]));
+      expect(gains.length, name).toBeGreaterThan(10);
+      for (const g of gains) {
+        expect(g, `${name} emits gain(${g})`).toBeGreaterThan(0);
+        expect(g, `${name} emits gain(${g})`).toBeLessThanOrEqual(1.5);
+      }
+    }
+  });
+
+  it('leaves no uninterpolated template syntax in the code', () => {
+    // A style line written with single quotes instead of backticks emits its
+    // ${...} literally, and Strudel fails with "Unexpected token" pointing at a
+    // column in the middle of the arrangement. The error names neither the style
+    // nor the line, so this guards the whole generator instead.
+    for (const name of ['techno', 'house', 'dnb']) {
+      const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
+      const code = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
+      expect(code, `${name} emitted un-interpolated template syntax`).not.toMatch(/\$\{|undefined|NaN/);
+      // Every gain must be a plain number literal Strudel can parse.
+      expect(code, `${name} leaked a helper call into the code`).not.toMatch(/\bdb\(/);
+    }
+  });
+
+  it('positions a windowed pattern at its absolute bar', () => {
+    // Without the shift the pattern sits at cycle 0 while the renderer queries it
+    // tens of bars later, and queryArc tiles it across the slice.
+    const timeline = timelineFor('sprint-30-15');
+    expect(generateMusic(timeline, { samples: SAMPLES, seed: 1 }).code).not.toContain('.late(');
+    expect(generateMusic(timeline, { samples: SAMPLES, seed: 1, fromBar: 12, toBar: 16 }).code).toContain('.late(12)');
   });
 });
 

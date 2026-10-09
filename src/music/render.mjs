@@ -201,9 +201,15 @@ export class MusicRenderer {
       // Padding reaches into neighbouring bars, so the code is generated for the
       // padded window. Bars are whole, and the pad is far shorter than a bar, so
       // this rounds out to the bars actually covered.
+      //
+      // i is a *slice* number, not a bar number. Slice i covers bars
+      // i*sliceBars..(i+1)*sliceBars, and begin above is i*sliceCycles, so the
+      // window has to be scaled by sliceBars. Using i raw made every slice after
+      // the first ask for bars it had already played, which queryArc then tiled
+      // across the slice: overlapping audio, rising level, and clipping.
       const padBars = Math.ceil((left + right) / sliceCycles);
       const code = codeFor({
-        fromBar: Math.max(0, i - padBars),
+        fromBar: Math.max(0, i * sliceBars - padBars),
         toBar: Math.min(sliceCount * sliceBars, (i + 1) * sliceBars + padBars),
       });
 
@@ -215,9 +221,14 @@ export class MusicRenderer {
       });
       const renderMs = Date.now() - t0;
 
-      // Trim the pad off in frames.
-      const leftFrames = Math.round(left * this.sampling_rate);
-      const rightFrames = Math.round(right * this.sampling_rate);
+      // Trim the pad off in frames. left/right are in *cycles*, so they have to go
+      // through cps to become seconds before they become frames. Multiplying
+      // cycles straight by sampleRate trims padSec/cps seconds - at 128 BPM that is
+      // 0.53 s of a 1 s pad, so every slice kept most of its pad, the track came out
+      // 117 s instead of 105 s, each boundary drifted progressively late, and
+      // neighbouring bars overlapped into a rising level.
+      const leftFrames = Math.round((left / cps) * this.sampling_rate);
+      const rightFrames = Math.round((right / cps) * this.sampling_rate);
       const totalFrames = bufferFrames(raw);
       const from = Math.min(leftFrames, totalFrames);
       const to = Math.max(from, totalFrames - rightFrames);
