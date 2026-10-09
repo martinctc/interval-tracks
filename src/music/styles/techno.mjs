@@ -64,7 +64,7 @@ if (kind === 'build') {
       // sits in that band. The step comes from gain.
       return {
         drums: [
-          `s("hh ~ hh ~ hh ~ hh").gain(${db(-8)}).lpf(2600)`,
+          `s("hh ~ hh ~ hh ~ hh ~").gain(${db(-8)}).lpf(2600)`,
           `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-5)})`,
         ],
         bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(${db(-16)})`],
@@ -75,7 +75,7 @@ if (kind === 'build') {
     if (kind === 'relief') {
       // Kick out, hats continue. Audible rest without silence.
       return {
-        drums: [`s("hh ~ hh ~ hh ~ hh").gain(${db(-8)})`],
+        drums: [`s("hh ~ hh ~ hh ~ hh ~").gain(${db(-8)})`],
         bass: [`note("c1").s("sine").decay(0.8).gain(${db(-20)})`],
         chords: [],
       };
@@ -87,14 +87,23 @@ if (kind === 'build') {
     const stab = chordNotes(0, 4);
     return {
       drums: [
-        `s("bd bd bd bd").gain(${first ? 1 : 0.95})`,
-        first ? 's("~ ~ cp ~ ~ ~ cp").gain(0.5)' : '',
-        // Open hat folded into the hat line rather than a sixth voice.
-        `s("hh ~ hh ~ hh oh hh").gain(0.34)`,
+`s("bd bd bd bd").gain(${first ? 1 : 0.95})`,
+        // 8 steps, not 7. A 7-token sequence splits the bar into sevenths, so the
+        // clap landed at 1.14 beats instead of 2 - which reads as deliberately
+        // off-beat techno rather than as a clap.
+        first ? `s("~ ~ cp ~ ~ ~ cp ~").gain(0.5)` : '',
+        // Hats on 1, 2 and 3 with the open hat on the "and" of 4. This was 7
+        // tokens, which put the hats at 0.57-beat intervals and made them drift
+        // across every bar against the kick.
+        `s("hh ~ hh ~ hh ~ ~ oh").gain(0.34)`,
       ].filter(Boolean),
       // The offbeat bass is the genre's signature: it rides between the kicks.
       bass: [`note("${bass}").s("sawtooth").decay(0.12).lpf(420).gain(0.5)`],
-      chords: [`note("${stab.join(' ')}").s("square").decay(0.09).lpf(2400).gain(0.16)`],
+      // Angle brackets make the three notes simultaneous: `<a4 c5 e5>` is one step
+      // holding a chord. Without them it is three separate steps, which divides
+      // the bar into thirds - a triplet arpeggio over a four-on-the-floor kick,
+      // which is most of what made the track read as experimental.
+      chords: [`note("<${stab.join(' ')}>").s("square").decay(0.09).lpf(2400).gain(0.16)`],
     };
   },
 };

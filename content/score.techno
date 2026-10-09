@@ -37,19 +37,19 @@
 
 # build - the last bars of a rest, ramping into the next work interval
 [build]
-  stack(s("hh ~ hh ~ hh ~ hh").gain(0.3981).lpf(2600), s("~ ~ ~ ~ ~ ~ ~ oh").gain(0.5623), note("c2").s("sawtooth").decay(0.5).lpf(500).gain(0.1585), noise().lpf(3200).gain(0.5623).decay(0.2)).room(0.2)
+  stack(s("hh ~ hh ~ hh ~ hh ~").gain(0.3981).lpf(2600), s("~ ~ ~ ~ ~ ~ ~ oh").gain(0.5623), note("c2").s("sawtooth").decay(0.5).lpf(500).gain(0.1585), noise().lpf(3200).gain(0.5623).decay(0.2)).room(0.2)
 
 # work - every other bar of a work interval
 [work]
-  stack(s("bd bd bd bd").gain(0.95), s("hh ~ hh ~ hh oh hh").gain(0.34), note("a2 ~ d3 ~ f3 ~ ~ a2").s("sawtooth").decay(0.12).lpf(420).gain(0.5), note("a4 c5 e5").s("square").decay(0.09).lpf(2400).gain(0.16)).room(0.3)
+  stack(s("bd bd bd bd").gain(0.95), s("hh ~ hh ~ hh ~ ~ oh").gain(0.34), note("a2 ~ d3 ~ f3 ~ ~ a2").s("sawtooth").decay(0.12).lpf(420).gain(0.5), note("<a4 c5 e5>").s("square").decay(0.09).lpf(2400).gain(0.16)).room(0.3)
 
 # drop - the first bar of a work interval
 [drop]
-  stack(s("bd bd bd bd").gain(1), s("~ ~ cp ~ ~ ~ cp").gain(0.5), s("hh ~ hh ~ hh oh hh").gain(0.34), note("a2 ~ d3 ~ f3 ~ ~ a2").s("sawtooth").decay(0.12).lpf(420).gain(0.5), note("a4 c5 e5").s("square").decay(0.09).lpf(2400).gain(0.16)).room(0.3)
+  stack(s("bd bd bd bd").gain(1), s("~ ~ cp ~ ~ ~ cp ~").gain(0.5), s("hh ~ hh ~ hh ~ ~ oh").gain(0.34), note("a2 ~ d3 ~ f3 ~ ~ a2").s("sawtooth").decay(0.12).lpf(420).gain(0.5), note("<a4 c5 e5>").s("square").decay(0.09).lpf(2400).gain(0.16)).room(0.3)
 
 # relief - during rest
 [relief]
-  stack(s("hh ~ hh ~ hh ~ hh").gain(0.3981), note("c1").s("sine").decay(0.8).gain(0.1)).room(0.2)
+  stack(s("hh ~ hh ~ hh ~ hh ~").gain(0.3981), note("c1").s("sine").decay(0.8).gain(0.1)).room(0.2)
 
 # outro - the cool-down tail
 [outro]

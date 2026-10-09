@@ -75,7 +75,7 @@ export const dnb = {
         `s("${grid(HATS_8, 'hh')}").gain(0.26)`,
       ],
       bass: [`note("${bass}").s("sawtooth").decay(0.1).lpf(360).gain(0.55)`],
-      chords: [`note("${stab.join(' ')}").s("square").decay(0.07).lpf(2800).gain(0.12)`],
+      chords: [`note("<${stab.join(' ')}>").s("square").decay(0.07).lpf(2800).gain(0.12)`],
     };
   },
 };

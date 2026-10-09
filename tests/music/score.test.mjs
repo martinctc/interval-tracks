@@ -82,8 +82,11 @@ describe('a score overrides the style', () => {
     const code = generateMusic(timeline, { samples: SAMPLES, seed: 1, sources }).code;
     const fallback = generateMusic(timeline, { samples: SAMPLES, seed: 1 }).code;
     expect(code).not.toBe(fallback);
-    // The relief section is unchanged, so its distinctive material survives.
-    expect(code).toContain(fallback.match(/s\("hh ~ hh ~ hh ~ hh"\)\.gain\([^)]*\)/)[0]);
+    // Relief is untouched, so its distinguishing layer is still there. Asserted
+    // on the sub bass rather than a hat pattern, which gets retuned.
+    const reliefSine = fallback.match(/note\("c1"\)\.s\("sine"\)[^"]*/);
+    expect(reliefSine).not.toBeNull();
+    expect(code).toContain(reliefSine[0]);
   });
 
   it('lets a source vary per bar', () => {

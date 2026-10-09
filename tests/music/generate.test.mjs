@@ -266,6 +266,37 @@ describe('generated gains', () => {
     }
   });
 
+  /**
+   * Regression: every sequence was 7 tokens where it should have been 8, and the
+   * chord stab was 3 tokens.
+   *
+   * A mini-notation sequence of N tokens spans one cycle = one 4/4 bar, so its
+   * steps sit 4/N beats apart. 7 tokens puts hats and claps at 0.57-beat
+   * intervals, so they drift across every bar against a four-on-the-floor kick,
+   * and 3 tokens fills the bar with a triplet. Both read as deliberately
+   * off-beat techno rather than as an accident - which is what it was.
+   */
+  it('keeps every sequence on the beat grid', () => {
+    const EVEN = new Set([1, 2, 4, 8, 16, 32]);
+    for (const name of ['techno', 'house', 'dnb']) {
+      const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
+      const code = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
+      const patterns = new Set([...code.matchAll(/(?:s|note)\("([^"]*)"\)/g)].map((m) => m[1]));
+      expect(patterns.size, name).toBeGreaterThan(3);
+      for (const pattern of patterns) {
+        // `<a4 c5 e5>` is one step holding a chord, so it counts once.
+        const steps = pattern.replace(/<[^>]*>/g, '~').split(/\s+/).filter(Boolean);
+        expect(EVEN.has(steps.length), `${name}: "${pattern}" has ${steps.length} steps, splitting the bar into ${(4 / steps.length).toFixed(3)} beats`).toBe(true);
+      }
+    }
+  });
+
+  it('stabs chords simultaneously rather than as a triplet arpeggio', () => {
+    const source = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 }).code;
+    expect(source).toMatch(/note\("<[a-g0-9 ]+>"\)/);
+    expect(source).not.toMatch(/note\("a4 c5 e5"\)/);
+  });
+
   it('positions a windowed pattern at its absolute bar', () => {
     // Without the shift the pattern sits at cycle 0 while the renderer queries it
     // tens of bars later, and queryArc tiles it across the slice.
