@@ -14,7 +14,7 @@ import { MusicRenderer } from '../src/music/render.mjs';
 import { dirtSampleMap } from '../src/audio/dirt.mjs';
 import { rms } from '../src/audio/dsp.mjs';
 
-const [reps, work, rest, style] = ['2', '45', '15', 'techno'];
+const [reps = '2', work = '45', rest = '15', style = 'techno'] = process.argv.slice(2);
 
 const spec = parseSpec({ reps: Number(reps), work: Number(work), rest: Number(rest), style, leadIn: 0 });
 const timeline = buildTimeline(spec);

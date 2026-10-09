@@ -13,26 +13,25 @@ import { STYLE_NAMES } from '../../plan/styles.mjs';
 import { defaultScore, formatScoreMap, parseScore, scoreMap } from '../../music/score.mjs';
 import { log } from '../../util/logger.mjs';
 
-const OPTIONS = ['--preset', '--reps', '--work', '--rest', '--lead-in', '--no-snap', '--bpm', '--style'];
-
-/** Build the spec the same way render does, without needing its whole option set. */
-function specFor(command) {
-  const flags = {};
-  for (const name of OPTIONS) {
-    const key = name.replace(/^--/, '').replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-    if (command.getOptionValue(key) !== undefined) flags[key] = command.getOptionValue(key);
-  }
-  if (!Object.keys(flags).some((k) => k !== 'style' && k !== 'bpm' && k !== 'snap' && k !== 'leadIn')) {
-    return parseSpec(defaultPreset(flags.preset ?? 'classic-hiit-45-15'));
+/**
+ * Build the spec the same way render does, without depending on its whole option
+ * set.
+ *
+ * "Did the user give numbers?" has to be asked by whether an option came from the
+ * command line, not by whether it has a value: `--style` and `--no-snap` both
+ * carry defaults, so keying off defined-ness made every `--preset` run look
+ * ad-hoc and build a spec of undefined.
+ */
+export function specFor(command) {
+  const setOnCli = (name) => command.getOptionValueSource(name) === 'cli';
+  if (!['reps', 'work', 'rest'].some(setOnCli)) {
+    return parseSpec(defaultPreset(command.getOptionValue('preset') ?? 'classic-hiit-45-15'));
   }
   return parseSpec({
-    reps: flags.reps,
-    work: flags.work,
-    rest: flags.rest,
-    leadIn: flags.leadIn,
-    bpm: flags.bpm,
-    snap: flags.snap,
-    style: flags.style,
+    reps: Number(command.getOptionValue('reps')),
+    work: Number(command.getOptionValue('work')),
+    rest: Number(command.getOptionValue('rest')),
+    style: command.getOptionValue('style'),
   });
 }
 
