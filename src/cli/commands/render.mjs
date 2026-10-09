@@ -21,7 +21,7 @@ function overridesFrom(command) {
     if (command.getOptionValueSource(key) === 'cli') overrides[target] = raw[key];
   };
 
-  for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'name', 'label', 'style', 'drums', 'bpm', 'bpmTolerance', 'seed', 'out'])
+  for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'name', 'label', 'style', 'drums', 'bpm', 'bpmTolerance', 'seed'])
     copy(key);
   copy('snap');
 
@@ -201,16 +201,7 @@ export async function render(command) {
 
   if (!opts.dryRun) {
     log.info('');
-    if (spec.style === 'bells-only' || opts.force) {
-      return await renderAudio({ spec, timeline, selection, catalogue, presetName, opts });
-    }
-    log.info('Audio rendering needs the music engine, which arrives in P4. Until then use the');
-    log.info('bells-only preset to hear the cues:');
-    log.info('  itm render --preset bells-only-45-15');
-    log.info('');
-    log.info('Add --force to render the cue layer alone for any style.');
-    log.info('');
-    return 1;
+    return await renderAudio({ spec, timeline, selection, presetName, opts });
   }
 
   printPlan(timeline, selection, catalogue, { presetName });
@@ -242,16 +233,16 @@ function formatIssues(error) {
 }
 
 /**
- * Render the audio for styles that need no music engine.
- *
- * The music engine lands in P4; until then a style other than bells-only cannot
- * produce audio, and saying so plainly beats writing a silent file.
+ * Render the audio, including the music bed once the engine exists.
  */
 async function renderAudio({ spec, timeline, selection, presetName, opts }) {
   const { mixTrack } = await import('../../audio/mix.mjs');
   const { ffmpegAvailable } = await import('../../audio/ffmpeg.mjs');
   const { ensureDir } = await import('../../util/fs.mjs');
   const { paths } = await import('../../util/paths.mjs');
+  const { MusicRenderer } = await import('../../music/render.mjs');
+  const { generateMusic } = await import('../../music/generate.mjs');
+  const { dirtSampleMap } = await import('../../audio/dirt.mjs');
 
   if (spec.mix.format !== 'wav' && !ffmpegAvailable()) {
     throw new Error('ffmpeg is not available, so MP3 cannot be encoded. Run: npm install');
@@ -262,9 +253,11 @@ async function renderAudio({ spec, timeline, selection, presetName, opts }) {
     : path.join(paths.out, `${spec.name}.${spec.mix.format}`);
   await ensureDir(path.dirname(outFile));
 
+  const wantsMusic = spec.style !== 'bells-only' || opts.force;
+
   log.info('');
   log.info(`  rendering ${spec.name}${presetName ? ` (preset: ${presetName})` : ''}`);
-  log.info(`  ${selection.voiceClips.length} spoken clips, ${selection.bells.length} bells`);
+  log.info(`  ${selection.voiceClips.length} spoken clips, ${selection.bells.length} bells${wantsMusic ? `, ${spec.style} music` : ', cue layer only'}`);
 
   if (selection.voiceClips.length) {
     const cache = cacheFromSpec(spec);
@@ -279,13 +272,34 @@ async function renderAudio({ spec, timeline, selection, presetName, opts }) {
     }
   }
 
+  let music = null;
+  if (wantsMusic) {
+    const renderer = await new MusicRenderer().start();
+    try {
+      const samples = await dirtSampleMap();
+      const plan = generateMusic(timeline, { samples, seed: spec.seed });
+      log.info(`  ${plan.style}: ${plan.totalBars} bars at ${plan.bpm} BPM`);
+      const result = await renderer.render({
+        // Regenerated per slice: see the note on MusicRenderer.render.
+        codeFor: ({ fromBar, toBar }) =>
+          generateMusic(timeline, { samples, seed: spec.seed, fromBar, toBar }).code,
+        bpm: timeline.tempo.bpm,
+        barSeconds: timeline.tempo.barSeconds,
+        totalSec: timeline.totalSec,
+      });
+      music = result.buffer;
+    } finally {
+      await renderer.stop();
+    }
+  }
+
   const started = Date.now();
   const result = await mixTrack({
     spec,
     timeline,
     selection,
     outFile,
-    music: null,
+    music,
     keepIntermediates: Boolean(opts.keepIntermediates),
   });
   const elapsed = ((Date.now() - started) / 1000).toFixed(1);

@@ -115,8 +115,11 @@ export const specSchema = z
 
     style: z.enum(STYLE_NAMES).default('techno'),
 
-    /** Which drum kit: the tidalcycles pack, locally synthesized, or prefer dirt. */
-    drums: z.enum(['auto', 'dirt', 'synth']).default('auto'),
+    /**
+     * Which drum kit. dirt is the default after auditioning both; synth stays as
+     * the offline fallback. auto is an alias for dirt that stays quiet about it.
+     */
+    drums: z.enum(['dirt', 'synth', 'auto']).default('dirt'),
 
     /** Tempo override. Forces snapped:false — see snap.mjs. */
     bpm: z.coerce.number().min(40).max(300).optional(),

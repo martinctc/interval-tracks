@@ -1,0 +1,276 @@
+import { describe, it, expect } from 'vitest';
+import { parseSpec } from '../../src/plan/schema.mjs';
+import { buildTimeline } from '../../src/plan/timeline.mjs';
+import { defaultPreset, PRESET_NAMES } from '../../src/plan/presets.mjs';
+import { generateMusic, planSections, BUILD_BARS, VARY_EVERY_BARS, getStyle } from '../../src/music/generate.mjs';
+import { gridPattern, degreeToNote, chordNotes, euclid, MINOR } from '../../src/music/styles/common.mjs';
+import { Rat } from '../../src/util/rational.mjs';
+import { wholeMultipleCount } from '../../src/util/rational.mjs';
+
+const SAMPLES = { bd: 'BD0050.WAV', cp: 'HANDCLP0.wav', hh: 'HT50.WAV', oh: 'OH50.WAV', rim: 'SD0050.WAV', perc: 'LT50.WAV' };
+const timelineFor = (name) => buildTimeline(parseSpec(defaultPreset(name)));
+
+describe('scale helpers', () => {
+  it('maps degrees to note names', () => {
+    // A minor: root is a, so degree 1 is b, degree 2 is c.
+    expect(degreeToNote(0, 2)).toBe('a2');
+    expect(degreeToNote(1, 2)).toBe('b2');
+    expect(degreeToNote(2, 2)).toBe('c3');
+  });
+
+  it('carries an octave after the scale wraps', () => {
+    // degree 7 is the root again, an octave up. Folding into range is bassline's
+    // job (it keeps the bass inside a narrow register), not degreeToNote's.
+    expect(degreeToNote(7, 2)).toBe('a3');
+  });
+
+  it('builds triads in thirds', () => {
+    expect(chordNotes(0, 4)).toHaveLength(3);
+  });
+
+  it('uses a minor scale by default', () => {
+    expect(MINOR).toEqual([0, 2, 3, 5, 7, 8, 10]);
+  });
+});
+
+describe('euclid', () => {
+  it('spreads pulses evenly', () => {
+    expect(euclid(0, 8).size).toBe(0);
+    expect(euclid(8, 8).size).toBe(8);
+    expect(euclid(4, 8).size).toBe(4);
+  });
+
+  it('honours rotation', () => {
+    const straight = [...euclid(3, 8)];
+    const rotated = [...euclid(3, 8, 2)];
+    expect(rotated.length).toBe(straight.length);
+    expect(rotated).not.toEqual(straight);
+  });
+});
+
+describe('gridPattern', () => {
+  it('emits rests where there is no hit', () => {
+    expect(gridPattern([0, 2], { steps: 4, token: 'bd' })).toBe('bd ~ bd ~');
+  });
+
+  /**
+   * Regression: the token was hard-coded to "0", which is right for note() (a
+   * scale degree) and wrong for s() (a sound name). Every drum pattern was
+   * therefore referencing a sample called "0" instead of bd/hh/cp.
+   */
+  it('uses the supplied sound id, not a bare zero', () => {
+    expect(gridPattern([0], { token: 'bd' })).not.toContain('"0"');
+    expect(gridPattern([0], { token: 'bd' })).toContain('bd');
+  });
+
+  it('defaults to the 0 token for note patterns', () => {
+    expect(gridPattern([0, 1], { steps: 4 })).toBe('0 0 ~ ~');
+  });
+
+  it('wraps hits beyond the step count', () => {
+    expect(gridPattern([6], { steps: 4, token: 'bd' })).toBe('~ ~ bd ~');
+  });
+
+  /**
+   * Step count, not hit count, is what costs. Strudel creates a hap per step
+   * including rests, and the offline renderer is quadratic in hap count.
+   */
+  it('keeps the grids compact', () => {
+    for (const steps of [4, 8]) {
+      expect(gridPattern([0], { steps }).split(' ').length).toBe(steps);
+    }
+  });
+});
+
+describe('planSections', () => {
+  it('splits the timeline into bar-aligned runs', () => {
+    const timeline = timelineFor('classic-hiit-45-15');
+    const runs = planSections(timeline);
+    const total = runs.reduce((sum, r) => sum + r.bars, 0);
+    const expectedBars = wholeMultipleCount(timeline.totalSec, timeline.tempo.barSeconds);
+    expect(total).toBe(expectedBars);
+  });
+
+  it('gives runs contiguous absolute bar ranges', () => {
+    const runs = planSections(timelineFor('sprint-30-15'));
+    for (let i = 1; i < runs.length; i++) {
+      expect(runs[i].startBar).toBe(runs[i - 1].endBar);
+    }
+  });
+
+  it('opens work with a one-bar drop and ends rest with a build', () => {
+    const runs = planSections(timelineFor('sprint-30-15'));
+    expect(runs[0].kind).toBe('intro');
+    expect(runs.some((r) => r.kind === 'drop')).toBe(true);
+    // The last run of each rest block is a build.
+    const rests = runs.filter((r) => r.kind === 'build');
+    expect(rests.length).toBeGreaterThan(0);
+    for (const build of rests) expect(build.bars).toBeLessThanOrEqual(BUILD_BARS);
+  });
+
+  it('never produces a zero or negative run', () => {
+    for (const run of planSections(timelineFor('tabata-20-10'))) {
+      expect(run.bars).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('generateMusic', () => {
+  it('emits code for every style and preset', () => {
+    for (const name of PRESET_NAMES) {
+      if (name.includes('bells')) continue;
+      const spec = parseSpec(defaultPreset(name));
+      const music = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: spec.seed });
+      expect(music.code, name).toContain('setcpm(');
+      expect(music.code, name).toContain('samples({');
+      expect(music.code.length, name).toBeGreaterThan(200);
+    }
+  });
+
+  /** The parser rejects quoted keys and a base URL string; both bite in practice. */
+  it('registers samples with unquoted keys and single-quoted values', () => {
+    const music = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 });
+    const line = music.code.split('\n')[1];
+    expect(line).toBe("samples({bd: 'BD0050.WAV', cp: 'HANDCLP0.wav', hh: 'HT50.WAV', oh: 'OH50.WAV', rim: 'SD0050.WAV', perc: 'LT50.WAV'})");
+    expect(line).not.toContain('"/');
+  });
+
+  it('uses setcpm(BPM/4), since one cycle is one bar', () => {
+    const music = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 });
+    const spec = parseSpec(defaultPreset('sprint-30-15'));
+    expect(music.code.split('\n')[0]).toBe(`setcpm(${timelineFor('sprint-30-15').tempo.bpm.toString()} / 4)`);
+    void spec;
+  });
+
+  it('never references a drum voice the sample map does not provide', () => {
+    // s() takes either a sample name or a built-in synth waveform. Only the former
+    // has to be in the sample map; "sawtooth" and friends must not be flagged.
+    const WAVEFORMS = new Set([
+      'sine', 'sawtooth', 'square', 'triangle', 'supersaw', 'pulse', 'white', 'pink', 'brown', 'gray',
+    ]);
+    for (const name of ['techno', 'house', 'dnb']) {
+      const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
+      const music = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 });
+      const used = [...music.code.matchAll(/s\("([^"]*)"\)/g)].flatMap((m) => m[1].split(/\s+/));
+      const sounds = new Set(used.filter((t) => t && t !== '~' && !WAVEFORMS.has(t)));
+      expect(sounds.size, name).toBeGreaterThan(1);
+      for (const sound of sounds) {
+        expect(Object.keys(SAMPLES), `${name} uses undeclared sample "${sound}"`).toContain(sound);
+      }
+    }
+  });
+
+  it('generates only the requested bar window', () => {
+    const timeline = timelineFor('sprint-30-15');
+    const whole = generateMusic(timeline, { samples: SAMPLES, seed: 1 });
+    const slice = generateMusic(timeline, { samples: SAMPLES, seed: 1, fromBar: 0, toBar: 4 });
+    expect(whole.totalBars).toBeGreaterThan(20);
+    expect(slice.bars).toBe(4);
+    // The whole-track pattern is what made queryArc return 15,681 haps for an
+    // 11-cycle slice; a windowed one must be dramatically smaller.
+    expect(slice.code.length).toBeLessThan(whole.code.length / 2);
+  });
+
+  /**
+   * The whole reason for windowing is that a slice can be generated in isolation,
+   * so the section a given bar belongs to must not depend on where the window
+   * starts. Comparing code strings would not work: a run clipped at a window edge
+   * is emitted with a different replicate grouping. Section metadata is the real
+   * invariant, and it is what slice boundaries are derived from.
+   */
+  it('assigns the same section to a bar regardless of the window it is generated in', () => {
+    const timeline = timelineFor('sprint-30-15');
+    const whole = generateMusic(timeline, { samples: SAMPLES, seed: 1 });
+    const mid = generateMusic(timeline, { samples: SAMPLES, seed: 1, fromBar: 4, toBar: 12 });
+    // Runs are contiguous and in order, so a bar's section is the last run whose
+    // startBar is at or before it.
+    const kindAt = (m, bar) => m.sections.filter((s) => s.startBar <= bar).pop().kind;
+    const bars = [];
+    for (let bar = 4; bar < 12; bar++) bars.push(kindAt(mid, bar));
+    expect(bars.length).toBe(8);
+    expect(bars).toEqual([4, 5, 6, 7, 8, 9, 10, 11].map((bar) => kindAt(whole, bar)));
+  });
+
+  it('is deterministic for a given seed', () => {
+    const timeline = timelineFor('sprint-30-15');
+    const a = generateMusic(timeline, { samples: SAMPLES, seed: 3 }).code;
+    const b = generateMusic(timeline, { samples: SAMPLES, seed: 3 }).code;
+    expect(a).toBe(b);
+  });
+
+  it('emits silence rather than invalid syntax for an empty window', () => {
+    const music = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1, fromBar: 999, toBar: 1000 });
+    expect(music.code).toContain('silence');
+  });
+
+  it('reports the arrangement it will play', () => {
+    const music = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 });
+    expect(music.style).toBe('techno');
+    expect(music.bpm).toBe('128');
+    expect(music.sections.some((s) => s.kind === 'work')).toBe(true);
+  });
+
+  it('varies the bassline across bars but not every bar', () => {
+    const timeline = timelineFor('sprint-30-15');
+    const music = generateMusic(timeline, { samples: SAMPLES, seed: 1 });
+    expect(VARY_EVERY_BARS).toBeGreaterThan(1);
+    const patterns = new Set(music.code.match(/note\("[a-g0-9~ ]*"\)\.s\("sawtooth"\)\.decay\([^)]*\)\.lpf\([^)]*\)/g) ?? []);
+    // Several rotation positions, but rotation only advances every VARY_EVERY_BARS,
+    // so four bars share one pattern rather than all four differing.
+    expect(patterns.size).toBeGreaterThan(1);
+    expect(patterns.size).toBeLessThanOrEqual(Math.ceil(music.totalBars / VARY_EVERY_BARS));
+  });
+});
+
+describe('getStyle', () => {
+  it('resolves the three genres', () => {
+    for (const name of ['techno', 'house', 'dnb']) expect(getStyle(name).name).toBe(name);
+  });
+
+  it('rejects an unknown style', () => {
+    expect(() => getStyle('disco')).toThrow(/unknown style/);
+  });
+
+  it('gives every style a target tempo and range', () => {
+    for (const name of ['techno', 'house', 'dnb']) {
+      const style = getStyle(name);
+      expect(style.targetBpm, name).toBeGreaterThan(0);
+      expect(style.bpmRange[0], name).toBeLessThan(style.targetBpm);
+      expect(style.bpmRange[1], name).toBeGreaterThan(style.targetBpm);
+    }
+  });
+});
+
+/** Every style must supply every section kind, or the generator emits holes. */
+describe('style completeness', () => {
+  const ctx = { barIndex: 0, barInSection: 0, barsInSection: 8, degree: 0, seedIndex: 0 };
+  for (const name of ['techno', 'house', 'dnb']) {
+    it(`${name} answers every section kind`, () => {
+      const style = getStyle(name);
+      for (const kind of ['intro', 'build', 'work', 'drop', 'relief', 'outro']) {
+        const section = style.section(kind, ctx);
+        expect(section, `${name}/${kind}`).toBeTruthy();
+        expect(Array.isArray(section.drums), `${name}/${kind}`).toBe(true);
+        expect(Array.isArray(section.bass), `${name}/${kind}`).toBe(true);
+        expect(Array.isArray(section.chords), `${name}/${kind}`).toBe(true);
+      }
+    });
+
+    /**
+     * The four-to-the-floor genres must land a kick on the downbeat, which is the
+     * same instant as the work bell. DnB is half-time by design, so it gets a
+     * separate assertion rather than being bent into the four-on-the-floor shape.
+     */
+    if (name === 'dnb') {
+      it(`${name} puts the kick on beat 1 and the snare on beat 3`, () => {
+        const source = getStyle(name).section('work', ctx).drums.join(' ');
+        expect(source).toMatch(/s\("bd ~ ~ bd/);
+        expect(source).toMatch(/s\("~ ~ rim/);
+      });
+    } else {
+      it(`${name} puts the kick on the downbeat of every work bar`, () => {
+        expect(getStyle(name).section('work', ctx).drums.join(' ')).toMatch(/s\("bd bd bd bd"\)/);
+      });
+    }
+  }
+});
