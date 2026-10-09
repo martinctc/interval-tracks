@@ -21,7 +21,7 @@ import { SECTION_KINDS } from './styles/common.mjs';
 export const STYLES = { techno, house, dnb };
 
 /** How many bars at the end of a rest become a build rather than plain relief. */
-export const BUILD_BARS = 2;
+export const BUILD_BARS = 1;
 
 /**
  * How often the bassline rotates. Every bar sounds mechanical in long sections
@@ -134,9 +134,21 @@ export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, t
   // Clip the runs to the requested bar window.
   const runs = allRuns.filter((run) => run.endBar > fromBar && run.startBar < windowEnd);
 
-  const chunks = [];
+  /**
+   * One chunk per bar, every chunk exactly one cycle, joined with cat().
+   *
+   * Emitting a whole section run as one chunk means mixing 1-, 2-, 6- and 23-bar
+   * spans in the same expression, and the combinator then has to reconcile them.
+   * It does not. With stack() a 2-bar build's second bar renders at the first
+   * bar's time; with slowcat() the work section scatters instead (bars measured
+   * 0.29 then 0.17). Uniform one-cycle chunks leave nothing to reconcile.
+   *
+   * Cost: the replicate() collapsing is gone, so the code is longer. That is not
+   * the constraint it was - haps come from the steps inside a bar, not from the
+   * number of bars - and slices render in ~1.4 s either way.
+   */
+  const bars = [];
   for (const run of runs) {
-    const perBar = [];
     // Bar indices are absolute, so a bar's material never depends on which slice
     // it happens to land in.
     const from = Math.max(fromBar, run.startBar);
@@ -153,25 +165,16 @@ export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, t
       // A hand-authored source wins outright. Its `barInSection` is what lets one
       // written section differ per bar without being rewritten per bar.
       const source = sources?.[run.kind] ?? sectionSource(style, run.kind, ctx, samples);
-      if (source) perBar.push(typeof source === 'function' ? source(ctx) : source);
+      if (source) bars.push(typeof source === 'function' ? source(ctx) : source);
     }
-    if (!perBar.length) continue;
-
-    // Collapse identical consecutive bars into replicate(n), which keeps the code
-    // small without expanding the whole arrangement.
-    let i = 0;
-    const parts = [];
-    while (i < perBar.length) {
-      let j = i + 1;
-      while (j < perBar.length && perBar[j] === perBar[i]) j++;
-      const runLength = j - i;
-      parts.push(runLength === 1 ? perBar[i] : `${perBar[i]}.replicate(${runLength})`);
-      i = j;
-    }
-    chunks.push(parts.length === 1 ? parts[0] : `cat(${parts.join(', ')})`);
   }
+  const chunks = bars;
 
-  const stack = chunks.length ? `stack(${chunks.join(',\n       ')})` : 'silence';
+  /**
+   * Lay the bars out end to end. Every chunk is one cycle, so cat() splitting a
+   * cycle evenly is exactly what is wanted here.
+   */
+  const arrangement = chunks.length ? `cat(${chunks.join(',\n       ')})` : 'silence';
   /**
    * Shift the window to its absolute bar position.
    *
@@ -182,7 +185,7 @@ export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, t
    * window - measured 120 haps where 62 belonged - and the slice comes out
    * louder and denser than the same bars rendered whole.
    */
-  const positioned = fromBar > 0 ? `${stack}.late(${fromBar})` : stack;
+  const positioned = fromBar > 0 ? `${arrangement}.late(${fromBar})` : arrangement;
 
   const code = [
     `setcpm(${bpm.toString()} / 4)`,

@@ -12,7 +12,7 @@ import { buildTimeline } from '../src/plan/timeline.mjs';
 import { generateMusic } from '../src/music/generate.mjs';
 import { MusicRenderer } from '../src/music/render.mjs';
 import { dirtSampleMap } from '../src/audio/dirt.mjs';
-import { rms } from '../src/audio/dsp.mjs';
+import { rms, writeWavFile } from '../src/audio/dsp.mjs';
 
 const [reps = '2', work = '45', rest = '15', style = 'techno'] = process.argv.slice(2);
 
@@ -36,6 +36,7 @@ try {
 }
 
 const { audio, channels, sampling_rate: sr } = buf;
+await writeWavFile('out/.p4-music.wav', buf);
 const barSec = timeline.tempo.barSeconds.toNumber();
 const barFrames = Math.round(barSec * sr);
 console.log(`\n${(audio.length / channels / sr).toFixed(2)}s, expected ${timeline.totalSec.toString()}s\n`);
@@ -62,6 +63,13 @@ for (const r of rows) {
   }
 }
 console.log(`${String(runStart).padStart(3)}-${String(rows[rows.length - 1].bar).padEnd(3)} ${last.padEnd(7)} mean rms ${meanOf(rows.filter((x) => x.bar >= runStart)).toFixed(4)}`);
+
+// A build is only BUILD_BARS long, so a section mean hides whether it ramps at
+// all. Per bar is the only resolution that can answer that.
+if (process.argv.includes('--bars')) {
+  console.log('\nper bar:');
+  for (const r of rows) console.log(`  ${String(r.bar).padStart(3)}  ${r.kind.padEnd(7)} ${r.rms.toFixed(4)}`);
+}
 
 function meanOf(list) {
   return list.length ? list.reduce((sum, x) => sum + x.rms, 0) / list.length : 0;

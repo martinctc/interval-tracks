@@ -5,6 +5,12 @@
  * Presets describe uniform intervals only. Non-uniform structures (a real
  * Tabata's 20/10 then 40/20 halves, or a pyramid) are not expressible in the
  * current model and are a future addition, not an oversight.
+ *
+ * Every preset names techno. House and dnb still exist and still render, but the
+ * three were indistinguishable by ear and dnb put its rest louder than its work,
+ * so one style is the only one anyone can actually judge. Nothing was deleted:
+ * the alternatives are a `--style` flag and `itm score` away, and they become
+ * worth revisiting once a single track is actually worth listening to.
  */
 
 export const PRESETS = {
@@ -14,7 +20,7 @@ export const PRESETS = {
   },
   'emom-45-15': {
     summary: '10 rounds of 45s work / 15s rest, continuous',
-    spec: { name: 'emom-45-15', reps: 10, work: 45, rest: 15, leadIn: 10, coolDown: 15, style: 'house' },
+    spec: { name: 'emom-45-15', reps: 10, work: 45, rest: 15, leadIn: 10, coolDown: 15, style: 'techno' },
   },
   'emom-10-0': {
     summary: '10 rounds of 60s, no rest gap',
@@ -22,7 +28,7 @@ export const PRESETS = {
   },
   'tabata-20-10': {
     summary: '8 rounds of 20s work / 10s rest',
-    spec: { name: 'tabata-20-10', reps: 8, work: 20, rest: 10, leadIn: 5, coolDown: 15, style: 'dnb' },
+    spec: { name: 'tabata-20-10', reps: 8, work: 20, rest: 10, leadIn: 5, coolDown: 15, style: 'techno' },
   },
   'sprint-30-15': {
     summary: '8 rounds of 30s work / 15s rest',
@@ -30,7 +36,7 @@ export const PRESETS = {
   },
   'long-90-60': {
     summary: '6 rounds of 90s work / 60s rest',
-    spec: { name: 'long-90-60', reps: 6, work: 90, rest: 60, leadIn: 10, coolDown: 30, style: 'house' },
+    spec: { name: 'long-90-60', reps: 6, work: 90, rest: 60, leadIn: 10, coolDown: 30, style: 'techno' },
   },
   'bells-only-45-15': {
     summary: 'bells and voice only, no music engine',

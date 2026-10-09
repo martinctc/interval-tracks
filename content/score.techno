@@ -37,7 +37,7 @@
 
 # build - the last bars of a rest, ramping into the next work interval
 [build]
-  stack(s("hh ~ hh ~ hh ~ hh").gain(0.2239).lpf(2200), note("c2").s("sawtooth").decay(0.5).lpf(500).gain(0.1259)).room(0.2)
+  stack(s("hh ~ hh ~ hh ~ hh").gain(0.3981).lpf(2600), s("~ ~ ~ ~ ~ ~ ~ oh").gain(0.5623), note("c2").s("sawtooth").decay(0.5).lpf(500).gain(0.1585), noise().lpf(3200).gain(0.5623).decay(0.2)).room(0.2)
 
 # work - every other bar of a work interval
 [work]

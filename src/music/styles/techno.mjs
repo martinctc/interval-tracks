@@ -50,17 +50,25 @@ export const techno = {
       };
     }
 
-    if (kind === 'build') {
-      // Last bars of a rest: keep the pulse, pull the filter open so the drop lands.
-      const riserOn = barInSection >= barsInSection - 2;
-      const cutoff = 700 + barInSection * 500;
+if (kind === 'build') {
+      // One bar, not a ramp. A two-bar build exists as `cat(quiet, loud)`, and
+      // the top-level stack() places that second bar at the *first* bar's time,
+      // so the pair renders as loud,loud - measured flat at 0.2100 then 0.2103,
+      // indistinguishable from relief. A single-bar run is placed correctly (drop
+      // is one bar and its kick lands on the work bell to 3 ms), so the build is
+      // one louder bar that steps up into the drop instead of a two-bar ramp that
+      // never arrives.
+      //
+      // Opening a filter alone is not enough either: sweeping the riser's lowpass
+      // from 600 to 3000 Hz moved nothing measurable, because little white noise
+      // sits in that band. The step comes from gain.
       return {
         drums: [
-          `s("hh ~ hh ~ hh ~ hh").gain(${db(-13)}).lpf(2200)`,
-          riserOn ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-9)})` : '',
-        ].filter(Boolean),
-        bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(${db(-18)})`],
-        chords: riserOn ? [`noise().lpf(${cutoff}).gain(${db(-14)}).decay(0.2)`] : [],
+          `s("hh ~ hh ~ hh ~ hh").gain(${db(-8)}).lpf(2600)`,
+          `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-5)})`,
+        ],
+        bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(${db(-16)})`],
+        chords: [`noise().lpf(3200).gain(${db(-5)}).decay(0.2)`],
       };
     }
 
