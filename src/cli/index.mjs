@@ -3,6 +3,7 @@ import { preflight } from './commands/preflight.mjs';
 import { render } from './commands/render.mjs';
 import { listPresets, PRESET_NAMES } from '../plan/presets.mjs';
 import { registerVoicesCommand } from './commands/voices.mjs';
+import { registerScoreCommand } from './commands/score.mjs';
 import { registerAuditionCommand } from './commands/audition.mjs';
 import { STYLE_NAMES } from '../plan/styles.mjs';
 import { log } from '../util/logger.mjs';
@@ -72,6 +73,7 @@ export function buildProgram() {
     .option('--target-lufs <lufs>', 'loudness target', '-14')
     .option('--duck-db <db>', 'how far the music ducks under speech', '-9')
     .option('--seed <n>', 'seed for all randomness', '1')
+    .option('--score <file>', 'play a hand-authored music score instead of the style default')
     .option('--dry-run', 'print the resolved plan instead of rendering')
     .option('--json', 'print the plan as JSON')
     .option('--force', 'render the cue layer alone even for styles with no music engine yet')
@@ -82,6 +84,7 @@ export function buildProgram() {
 
   registerAuditionCommand(program);
   registerVoicesCommand(program);
+  registerScoreCommand(program);
   program.addCommand(renderCommand);
   return program;
 }

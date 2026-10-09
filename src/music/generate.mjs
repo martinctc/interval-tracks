@@ -76,7 +76,7 @@ export function planSections(timeline) {
 }
 
 /** Join a section's parts into a single Strudel expression. */
-function sectionSource(style, kind, ctx, sampleMap) {
+export function sectionSource(style, kind, ctx, sampleMap) {
   const { drums = [], bass = [], chords = [] } = style.section(kind, ctx);
   const parts = [
     ...drums,
@@ -110,7 +110,7 @@ function sectionSource(style, kind, ctx, sampleMap) {
  * @param {number} [options.toBar]   exclusive
  * @returns {{ code: string, sections: Array, bars: number, style: string }}
  */
-export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, toBar = null } = {}) {
+export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, toBar = null, sources = null } = {}) {
   const style = getStyle(timeline.spec.style);
   const { bpm, barSeconds } = timeline.tempo;
 
@@ -142,15 +142,18 @@ export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, t
     const from = Math.max(fromBar, run.startBar);
     const to = Math.min(windowEnd, run.endBar);
     for (let bar = from; bar < to; bar++) {
-      const source = sectionSource(style, run.kind, {
+      const ctx = {
         barIndex: bar,
         barInSection: bar - run.startBar,
         barsInSection: run.bars,
         // Rotation advances every VARY_EVERY_BARS, not every bar.
         degree: Math.floor(bar / VARY_EVERY_BARS),
         seedIndex: bar,
-      }, samples);
-      if (source) perBar.push(source);
+      };
+      // A hand-authored source wins outright. Its `barInSection` is what lets one
+      // written section differ per bar without being rewritten per bar.
+      const source = sources?.[run.kind] ?? sectionSource(style, run.kind, ctx, samples);
+      if (source) perBar.push(typeof source === 'function' ? source(ctx) : source);
     }
     if (!perBar.length) continue;
 

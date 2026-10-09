@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { safeParseSpec } from '../../plan/schema.mjs';
 import { buildTimeline, formatClock, formatSeconds, CUE_KINDS } from '../../plan/timeline.mjs';
 import { STYLES } from '../../plan/styles.mjs';
@@ -7,6 +8,7 @@ import { loadCatalogue } from '../../content/catalogue.mjs';
 import { selectPhrases } from '../../content/select.mjs';
 import { cacheFromSpec } from '../../audio/voices-cache.mjs';
 import { log } from '../../util/logger.mjs';
+import { parseScore } from '../../music/score.mjs';
 
 /**
  * Merge a preset with only the flags the user actually supplied, so that
@@ -277,12 +279,20 @@ async function renderAudio({ spec, timeline, selection, presetName, opts }) {
     const renderer = await new MusicRenderer().start();
     try {
       const samples = await dirtSampleMap();
-      const plan = generateMusic(timeline, { samples, seed: spec.seed });
+      // A score file overrides the style per section kind. Sections it omits keep
+      // the style default, so a file can carry only the part being changed.
+      const scoreFile = opts.score;
+      const sources = scoreFile ? parseScore(await readFile(scoreFile, 'utf8')) : null;
+      const plan = generateMusic(timeline, { samples, seed: spec.seed, sources });
       log.info(`  ${plan.style}: ${plan.totalBars} bars at ${plan.bpm} BPM`);
+      if (sources) {
+        const kinds = Object.keys(sources).sort();
+        log.info(`  score: ${scoreFile} (${kinds.length} sections: ${kinds.join(', ')})`);
+      }
       const result = await renderer.render({
         // Regenerated per slice: see the note on MusicRenderer.render.
         codeFor: ({ fromBar, toBar }) =>
-          generateMusic(timeline, { samples, seed: spec.seed, fromBar, toBar }).code,
+          generateMusic(timeline, { samples, seed: spec.seed, fromBar, toBar, sources }).code,
         bpm: timeline.tempo.bpm,
         barSeconds: timeline.tempo.barSeconds,
         totalSec: timeline.totalSec,
