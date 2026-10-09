@@ -26,6 +26,13 @@ export const CATEGORIES = [
   'trackHalfway',
   'finalRound',
   'progress',
+  /**
+   * Round acknowledgements for the early rests. Separate from workEnd on purpose:
+   * workEnd also holds "Time.", "Rest." and "Recover.", and those are
+   * end-of-work phrases. Spoken just before a work bell they are not
+   * encouragement, they are an instruction to stop on the way into more work.
+   */
+  'roundAck',
   'encouragement',
   'outro',
 ];

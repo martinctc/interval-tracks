@@ -1,7 +1,7 @@
 {
   "$comment": "Seed phrase catalogue — the brainstorming output, filtered per docs/decisions.md. D2 removed the 'form' category entirely: nothing here names a body part, movement, or training discipline. Content is structure-only (rounds, seconds, progress, encouragement).",
   "version": 1,
-  "defaultMaxDurationSec": 4.0,
+  "defaultMaxDurationSec": 4,
   "categories": [
     {
       "name": "intro",
@@ -11,13 +11,13 @@
           "id": "intro.generic",
           "text": "This is a {label} with {reps} rounds. {work} seconds of work, {rest} seconds of rest.",
           "template": true,
-          "weight": 1.0
+          "weight": 1
         },
         {
           "id": "intro.short",
           "text": "{label}. {reps} rounds. {work} on, {rest} off.",
           "template": true,
-          "weight": 1.0
+          "weight": 1
         },
         {
           "id": "intro.steady",
@@ -36,7 +36,9 @@
           "text": "This is a {label}. {work} seconds on, {rest} seconds off, {reps} rounds.",
           "template": true,
           "weight": 0.7,
-          "requires": { "rest_gt": 0 }
+          "requires": {
+            "rest_gt": 0
+          }
         }
       ]
     },
@@ -44,26 +46,67 @@
       "name": "countdown",
       "description": "Final seconds of the lead-in, immediately before the first work bell.",
       "phrases": [
-        { "id": "count.three_two_one", "text": "Three, two, one.", "weight": 1.0 },
-        { "id": "count.five_four", "text": "Five, four, three, two, one.", "weight": 0.9 },
-        { "id": "count.here_we_go", "text": "Here we go.", "weight": 0.8 },
-        { "id": "count.get_set", "text": "Get set.", "weight": 0.7 },
-        { "id": "count.standing_by", "text": "Standing by.", "weight": 0.5 }
+        {
+          "id": "count.three_two_one",
+          "text": "Three, two, one.",
+          "weight": 1
+        },
+        {
+          "id": "count.five_four",
+          "text": "Five, four, three, two, one.",
+          "weight": 0.9
+        },
+        {
+          "id": "count.here_we_go",
+          "text": "Here we go.",
+          "weight": 0.8
+        },
+        {
+          "id": "count.get_set",
+          "text": "Get set.",
+          "weight": 0.7
+        },
+        {
+          "id": "count.standing_by",
+          "text": "Standing by.",
+          "weight": 0.5
+        }
       ]
     },
     {
       "name": "workStart",
       "description": "Optional. The work bell is the default signal; enable only for sparser, longer gaps.",
       "phrases": [
-        { "id": "work.round", "text": "Round {n}.", "template": true, "weight": 1.0 },
-        { "id": "work.go", "text": "Go.", "weight": 0.9 },
-        { "id": "work.push", "text": "Push.", "weight": 0.9 },
-        { "id": "work.drive", "text": "Drive it.", "weight": 0.8 },
-        { "id": "work.work", "text": "Work.", "weight": 0.7 },
+        {
+          "id": "work.round",
+          "text": "Round {n}.",
+          "template": true,
+          "weight": 1
+        },
+        {
+          "id": "work.go",
+          "text": "Go.",
+          "weight": 0.9
+        },
+        {
+          "id": "work.push",
+          "text": "Push.",
+          "weight": 0.9
+        },
+        {
+          "id": "work.drive",
+          "text": "Drive it.",
+          "weight": 0.8
+        },
+        {
+          "id": "work.work",
+          "text": "Work.",
+          "weight": 0.7
+        },
         {
           "id": "work.final",
           "text": "Last round. Empty the tank.",
-          "weight": 1.0,
+          "weight": 1,
           "onlyAtRep": "final"
         }
       ]
@@ -72,51 +115,143 @@
       "name": "workEnd",
       "description": "Optional. Default signal is the double low bell.",
       "phrases": [
-        { "id": "end.time", "text": "Time.", "weight": 1.0 },
-        { "id": "end.rest", "text": "Rest.", "weight": 1.0 },
-        { "id": "end.done", "text": "That's {n} down.", "template": true, "weight": 0.8 },
-        { "id": "end.recover", "text": "Recover.", "weight": 0.6 }
+        {
+          "id": "end.time",
+          "text": "Time.",
+          "weight": 1
+        },
+        {
+          "id": "end.rest",
+          "text": "Rest.",
+          "weight": 1
+        },
+        {
+          "id": "end.done",
+          "text": "That's {n} down.",
+          "template": true,
+          "weight": 0.8
+        },
+        {
+          "id": "end.recover",
+          "text": "Recover.",
+          "weight": 0.6
+        }
       ]
     },
     {
       "name": "intervalMidpoint",
       "description": "Navigational only: you are halfway through THIS work interval. Default signal is a double high ping, not voice. Distinct from trackHalfway — see D4.",
       "phrases": [
-        { "id": "mid.halfway_this", "text": "Halfway through this one.", "weight": 1.0 },
-        { "id": "mid.over_half", "text": "Over the halfway mark.", "weight": 0.8 },
-        { "id": "mid.digit", "text": "{secs} seconds left.", "template": true, "weight": 1.0 }
+        {
+          "id": "mid.halfway_this",
+          "text": "Halfway through this one.",
+          "weight": 1
+        },
+        {
+          "id": "mid.over_half",
+          "text": "Over the halfway mark.",
+          "weight": 0.8
+        },
+        {
+          "id": "mid.digit",
+          "text": "{secs} seconds left.",
+          "template": true,
+          "weight": 1
+        }
       ]
     },
     {
       "name": "trackHalfway",
       "description": "Spoken when ~50% of rounds are complete. Motivational, distinct from intervalMidpoint.",
       "phrases": [
-        { "id": "half.halfway_there", "text": "Halfway there.", "weight": 1.0 },
-        { "id": "half.half_done", "text": "You're halfway through.", "weight": 0.9 },
-        { "id": "half.second_half", "text": "Second half. Same effort.", "weight": 0.8 },
-        { "id": "half.most_done", "text": "The hard half's behind you.", "weight": 0.7 }
+        {
+          "id": "half.halfway_there",
+          "text": "Halfway there.",
+          "weight": 1
+        },
+        {
+          "id": "half.half_done",
+          "text": "You're halfway through.",
+          "weight": 0.9
+        },
+        {
+          "id": "half.second_half",
+          "text": "Second half. Same effort.",
+          "weight": 0.8
+        },
+        {
+          "id": "half.most_done",
+          "text": "The hard half's behind you.",
+          "weight": 0.7
+        }
       ]
     },
     {
       "name": "finalRound",
       "description": "Lead-in to the last work interval.",
       "phrases": [
-        { "id": "final.last_one", "text": "Last one.", "weight": 1.0 },
-        { "id": "final.make_count", "text": "Last one. Make it count.", "weight": 0.9 },
-        { "id": "final.one_more", "text": "One more round.", "weight": 0.9 },
-        { "id": "final.finish_strong", "text": "One more. Finish it strong.", "weight": 0.8 }
+        {
+          "id": "final.last_one",
+          "text": "Last one.",
+          "weight": 1
+        },
+        {
+          "id": "final.make_count",
+          "text": "Last one. Make it count.",
+          "weight": 0.9
+        },
+        {
+          "id": "final.one_more",
+          "text": "One more round.",
+          "weight": 0.9
+        },
+        {
+          "id": "final.finish_strong",
+          "text": "One more. Finish it strong.",
+          "weight": 0.8
+        }
       ]
     },
     {
       "name": "progress",
       "description": "Derived facts about rounds remaining. Never randomised — these are computed from the plan.",
       "phrases": [
-        { "id": "prog.remaining_one", "text": "One round to go.", "template": true, "weight": 1.0 },
-        { "id": "prog.remaining_two", "text": "Two rounds left.", "template": true, "weight": 1.0 },
-        { "id": "prog.remaining_three", "text": "Three rounds left.", "template": true, "weight": 1.0 },
-        { "id": "prog.remaining_four", "text": "Four rounds left.", "template": true, "weight": 0.9 },
-        { "id": "prog.down_more", "text": "That's {n} down, {remaining} to go.", "template": true, "weight": 1.0 },
-        { "id": "prog.down_half", "text": "{n} down, half to go.", "template": true, "weight": 1.0 }
+        {
+          "id": "prog.remaining_one",
+          "text": "One round to go.",
+          "template": true,
+          "weight": 1
+        },
+        {
+          "id": "prog.remaining_two",
+          "text": "Two rounds left.",
+          "template": true,
+          "weight": 1
+        },
+        {
+          "id": "prog.remaining_three",
+          "text": "Three rounds left.",
+          "template": true,
+          "weight": 1
+        },
+        {
+          "id": "prog.remaining_four",
+          "text": "Four rounds left.",
+          "template": true,
+          "weight": 0.9
+        },
+        {
+          "id": "prog.down_more",
+          "text": "That's {n} down, {remaining} to go.",
+          "template": true,
+          "weight": 1
+        },
+        {
+          "id": "prog.down_half",
+          "text": "{n} down, half to go.",
+          "template": true,
+          "weight": 1
+        }
       ]
     },
     {
@@ -124,44 +259,187 @@
       "description": "Placed in rest periods only — never over the effort. Gated on minRestSec so short rests stay silent rather than clipped.",
       "minRestSec": 8,
       "phrases": [
-        { "id": "enc.killing_it", "text": "You're killing it.", "weight": 1.0 },
-        { "id": "enc.strong_work", "text": "Strong work.", "weight": 1.0 },
-        { "id": "enc.stay_with_it", "text": "Stay with it.", "weight": 0.9 },
-        { "id": "enc.empty_tank", "text": "Empty the tank.", "weight": 0.9 },
-        { "id": "enc.dont_quit", "text": "Don't quit now.", "weight": 0.9 },
-        { "id": "enc.how_you_feeling", "text": "How are you feeling?", "weight": 0.6 },
-        { "id": "enc.on_your_way", "text": "You're on your way.", "weight": 0.8 },
-        { "id": "enc.keep_eyes_open", "text": "Eyes open.", "weight": 0.7 },
-        { "id": "enc.half_the_battle", "text": "Half the battle is showing up.", "weight": 0.6 },
-        { "id": "enc.nobody_does_this", "text": "Nobody does this easily.", "weight": 0.6 },
-        { "id": "enc.own_it", "text": "Own it.", "weight": 0.8 },
-        { "id": "enc.breathe", "text": "Take a breath.", "weight": 0.7 },
-        { "id": "enc.reset", "text": "Reset. Next one.", "weight": 0.8 },
-        { "id": "enc.come_back_stronger", "text": "Come back stronger.", "weight": 0.7 },
-        { "id": "enc.no_regrets", "text": "No regrets.", "weight": 0.6 },
-        { "id": "enc.still_going", "text": "Still going.", "weight": 0.7 },
-        { "id": "enc.locked_in", "text": "Locked in.", "weight": 0.8 },
-        { "id": "enc.well_done", "text": "Well done.", "weight": 0.8 },
-        { "id": "enc.keep_going", "text": "Keep going.", "weight": 0.9 }
+        {
+          "id": "enc.killing_it",
+          "text": "You're killing it.",
+          "weight": 1
+        },
+        {
+          "id": "enc.strong_work",
+          "text": "Strong work.",
+          "weight": 1
+        },
+        {
+          "id": "enc.stay_with_it",
+          "text": "Stay with it.",
+          "weight": 0.9
+        },
+        {
+          "id": "enc.empty_tank",
+          "text": "Empty the tank.",
+          "weight": 0.9
+        },
+        {
+          "id": "enc.dont_quit",
+          "text": "Don't quit now.",
+          "weight": 0.9
+        },
+        {
+          "id": "enc.how_you_feeling",
+          "text": "How are you feeling?",
+          "weight": 0.6
+        },
+        {
+          "id": "enc.on_your_way",
+          "text": "You're on your way.",
+          "weight": 0.8
+        },
+        {
+          "id": "enc.keep_eyes_open",
+          "text": "Eyes open.",
+          "weight": 0.7
+        },
+        {
+          "id": "enc.half_the_battle",
+          "text": "Half the battle is showing up.",
+          "weight": 0.6
+        },
+        {
+          "id": "enc.nobody_does_this",
+          "text": "Nobody does this easily.",
+          "weight": 0.6
+        },
+        {
+          "id": "enc.own_it",
+          "text": "Own it.",
+          "weight": 0.8
+        },
+        {
+          "id": "enc.breathe",
+          "text": "Take a breath.",
+          "weight": 0.7
+        },
+        {
+          "id": "enc.reset",
+          "text": "Reset. Next one.",
+          "weight": 0.8
+        },
+        {
+          "id": "enc.come_back_stronger",
+          "text": "Come back stronger.",
+          "weight": 0.7
+        },
+        {
+          "id": "enc.no_regrets",
+          "text": "No regrets.",
+          "weight": 0.6
+        },
+        {
+          "id": "enc.still_going",
+          "text": "Still going.",
+          "weight": 0.7
+        },
+        {
+          "id": "enc.locked_in",
+          "text": "Locked in.",
+          "weight": 0.8
+        },
+        {
+          "id": "enc.well_done",
+          "text": "Well done.",
+          "weight": 0.8
+        },
+        {
+          "id": "enc.keep_going",
+          "text": "Keep going.",
+          "weight": 0.9
+        }
       ]
     },
     {
       "name": "outro",
       "description": "Spoken after the final work interval, in the cool-down.",
       "phrases": [
-        { "id": "outro.complete", "text": "Workout complete. {reps} rounds done.", "template": true, "weight": 1.0 },
-        { "id": "outro.that_a_wrap", "text": "That's a wrap.", "weight": 0.9 },
-        { "id": "outro.nice_work", "text": "Nice work. Cool down now.", "weight": 1.0 },
-        { "id": "outro.enjoyed", "text": "Enjoy the rest of your day.", "weight": 0.5 },
-        { "id": "outro.see_you", "text": "See you next time.", "weight": 0.5 }
+        {
+          "id": "outro.complete",
+          "text": "Workout complete. {reps} rounds done.",
+          "template": true,
+          "weight": 1
+        },
+        {
+          "id": "outro.that_a_wrap",
+          "text": "That's a wrap.",
+          "weight": 0.9
+        },
+        {
+          "id": "outro.nice_work",
+          "text": "Nice work. Cool down now.",
+          "weight": 1
+        },
+        {
+          "id": "outro.enjoyed",
+          "text": "Enjoy the rest of your day.",
+          "weight": 0.5
+        },
+        {
+          "id": "outro.see_you",
+          "text": "See you next time.",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "name": "roundAck",
+      "description": "Early-round acknowledgements. Said just before the next work bell so the listener hears the bell and the words as one cue.",
+      "phrases": [
+        {
+          "id": "ack.first_round",
+          "text": "First round done.",
+          "weight": 6,
+          "onlyAtRep": 1
+        },
+        {
+          "id": "ack.first_round_go",
+          "text": "First round done. Settle in.",
+          "weight": 1,
+          "onlyAtRep": 1
+        },
+        {
+          "id": "ack.second_round",
+          "text": "Two rounds down.",
+          "weight": 6,
+          "onlyAtRep": 2
+        },
+        {
+          "id": "ack.second_round_go",
+          "text": "Two down. Keep it steady.",
+          "weight": 1,
+          "onlyAtRep": 2
+        }
       ]
     }
   ],
   "bells": {
     "$comment": "Bell definitions live in src/audio/bells.mjs (P3.2), not here — this file is spoken content only. Recorded here as the agreed vocabulary.",
-    "workStart": { "type": "single", "fundamentalHz": 880, "character": "bright" },
-    "workEnd": { "type": "double", "fundamentalHz": 440, "character": "low" },
-    "intervalMidpoint": { "type": "double", "fundamentalHz": 1320, "character": "short high ping" },
-    "countdown": { "type": "single", "fundamentalHz": 660, "character": "short neutral beep" }
+    "workStart": {
+      "type": "single",
+      "fundamentalHz": 880,
+      "character": "bright"
+    },
+    "workEnd": {
+      "type": "double",
+      "fundamentalHz": 440,
+      "character": "low"
+    },
+    "intervalMidpoint": {
+      "type": "double",
+      "fundamentalHz": 1320,
+      "character": "short high ping"
+    },
+    "countdown": {
+      "type": "single",
+      "fundamentalHz": 660,
+      "character": "short neutral beep"
+    }
   }
 }

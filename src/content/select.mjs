@@ -1,7 +1,7 @@
 import { createRandom } from '../util/random.mjs';
 import { buildTokenMap, expandTemplate, templateTokens, capitaliseSentences } from './templates.mjs';
 import { phrasesIn } from './catalogue.mjs';
-import { CUE_KINDS } from '../plan/timeline.mjs';
+import { CUE_KINDS, anchorToTail } from '../plan/timeline.mjs';
 import { DEFAULT_LABEL } from '../plan/schema.mjs';
 import { Rat } from '../util/rational.mjs';
 
@@ -308,16 +308,28 @@ export function selectPhrases(timeline, catalogue, { encouragementEvery = null, 
     }
   }
 
-  // Encouragement and derived progress live in the rest periods, chosen after the
-  // fixed slots so that fixed phrasing cannot be displaced by them.
-  for (const rest of restSpans) {
+/**
+ * How a rest is spoken into.
+ *
+ * The first couple of rests get a line whether or not `encouragementEvery` says
+ * so, and they get it from the workEnd category rather than encouragement, so it
+ * is a round acknowledgement ("First round done.") instead of more pushing.
+ * Those early rounds are where a listener is still learning that the bells mean
+ * something; after that, silence is the better default (D3).
+ */
+
+// Encouragement and derived progress live in the rest periods, chosen after the
+// fixed slots so that fixed phrasing cannot be displaced by them.
+for (const rest of restSpans) {
     const nextWork = timeline.workSpans.find((w) => w.rep === rest.rep + 1);
     if (!nextWork) continue;
 
     const restSec = rest.durationSec.toNumber();
     const eligibleRests = restSec >= MIN_ENCOURAGEMENT_REST_SEC;
     const ordinalIndex = restSpans.indexOf(rest) + 1;
-    const due = eligibleRests && ordinalIndex % Math.max(1, everyNthRest) === 0;
+    const isEarly = rest.rep <= EARLY_ROUND_REPS;
+    const due = eligibleRests && (isEarly || ordinalIndex % Math.max(1, everyNthRest) === 0);
+    const category = isEarly ? 'roundAck' : 'encouragement';
 
     const slot = {
       id: `rest-${rest.rep}`,
@@ -334,9 +346,17 @@ export function selectPhrases(timeline, catalogue, { encouragementEvery = null, 
       continue;
     }
 
-    const clip = fillVoice(slot, 'encouragement', { restSec });
-    if (clip) voiceClips.push(clip);
-    else notes.push({ code: 'rest-silent', rep: rest.rep, reason: 'no eligible phrase' });
+    const clip = fillVoice(slot, category, { restSec });
+    if (clip) {
+      // Re-anchor after selection, because only now is the spoken length known.
+      // A line starting as the bell stops is heard as part of the rest; a line
+      // finishing just before the next bell is heard as the cue it is.
+      clip.cue = {
+        ...clip.cue,
+        atSec: anchorToTail(rest.startSec, nextWork.startSec, clip.speechSec),
+      };
+      voiceClips.push(clip);
+    } else notes.push({ code: 'rest-silent', rep: rest.rep, reason: 'no eligible phrase' });
   }
 
   // A round-count statement, placed about a third of the way in so it reads as
@@ -399,6 +419,17 @@ export function selectPhrases(timeline, catalogue, { encouragementEvery = null, 
 
 /** Encouragement is only worth scheduling in a rest long enough to hold a line. */
 export const MIN_ENCOURAGEMENT_REST_SEC = 8;
+
+/**
+ * How many early rests always get a spoken line.
+ *
+ * The first rounds are where a listener is still learning that the bells mean
+ * something. Acknowledging the round there ("First round done.") is worth the
+ * words; after that, silence is the better default (D3). These rests draw from
+ * the workEnd category rather than encouragement, so it reads as a round
+ * boundary rather than as more pushing.
+ */
+export const EARLY_ROUND_REPS = 2;
 
 /** Gap left before the next round starts, so a line never runs into the bell. */
 export const PROGRESS_TAIL_GAP_SEC = 0.25;

@@ -209,6 +209,30 @@ export function buildTimeline(spec) {
   };
 }
 
+/**
+ * Place a spoken clip so it *finishes* just before a boundary, rather than
+ * starting at it.
+ *
+ * Anchoring a cue to the start of a rest is the natural thing to write and the
+ * wrong thing to ship: the listener hears it as soon as the work bell stops, so
+ * it reads as commentary on the rest they are already in rather than as a cue
+ * for the round about to start. Anchored to the tail it becomes the thing you
+ * hear just before the bell, which is what it was for.
+ *
+ * `durationSec` is a float because speech length is estimated, so the anchor is
+ * inexact even though the boundaries it is measured against are rationals. It is
+ * still exact in the only direction that matters: the clip never crosses the
+ * boundary, and never starts before the rest begins.
+ */
+export const TAIL_ANCHOR_GAP_SEC = 1.5;
+
+export function anchorToTail(startSec, deadlineSec, durationSec, gapSec = TAIL_ANCHOR_GAP_SEC) {
+  const start = Rat.of(startSec);
+  const deadline = Rat.of(deadlineSec);
+  const latest = deadline.sub(Rat.of(gapSec)).sub(Rat.of(String(durationSec)));
+  return latest.gt(start) ? latest : start;
+}
+
 /** Format seconds for display: exact when it matters, otherwise 3dp. */
 export function formatSeconds(value, { exact = false } = {}) {
   const rat = Rat.of(value);

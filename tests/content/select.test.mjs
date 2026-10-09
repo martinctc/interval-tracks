@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { parseSpec } from '../../src/plan/schema.mjs';
 import { buildTimeline, CUE_KINDS } from '../../src/plan/timeline.mjs';
 import { loadCatalogue } from '../../src/content/catalogue.mjs';
-import { selectPhrases, eligible, estimateSpeechSeconds, REJECTIONS } from '../../src/content/select.mjs';
+import { selectPhrases, eligible, estimateSpeechSeconds, REJECTIONS, EARLY_ROUND_REPS } from '../../src/content/select.mjs';
 import { defaultPreset, PRESET_NAMES } from '../../src/plan/presets.mjs';
 import { Rat } from '../../src/util/rational.mjs';
 
@@ -19,10 +19,12 @@ const select = (input, options = {}) => {
 
 describe('placement policy (D3: bells carry boundaries, voice is commentary)', () => {
   it('produces a sparse number of spoken clips for a 12-round workout', () => {
-    // D3 target: roughly 4-8 spoken clips for 12 rounds.
+    // D3 target: roughly 4-8 spoken clips for 12 rounds, plus one line for each of
+    // the EARLY_ROUND_REPS rests that always get a round acknowledgement. The
+    // bound moves with the knob rather than being a second number to forget.
     const selection = select(defaultPreset('classic-hiit-45-15'));
     expect(selection.stats.voiceClipCount).toBeGreaterThanOrEqual(4);
-    expect(selection.stats.voiceClipCount).toBeLessThanOrEqual(8);
+    expect(selection.stats.voiceClipCount).toBeLessThanOrEqual(8 + EARLY_ROUND_REPS);
   });
 
   it('gives every interval a work-start and work-end bell', () => {
@@ -58,6 +60,48 @@ describe('placement policy (D3: bells carry boundaries, voice is commentary)', (
     expect(byCategory.trackHalfway).toBe(1);
     expect(byCategory.finalRound).toBe(1);
     expect(byCategory.outro).toBe(1);
+  });
+});
+
+describe('rest lines land before the next work bell, not after the last one', () => {
+  /**
+   * Regression: a rest line was placed at rest.startSec, so it was heard the
+   * instant the work bell stopped and read as commentary on the rest you were
+   * already in. It is a cue for the round that is starting.
+   */
+  it('finishes every rest line before the next work interval begins', () => {
+    const timeline = buildTimeline(parseSpec(defaultPreset('classic-hiit-45-15')));
+    const selection = select(defaultPreset('classic-hiit-45-15'));
+    const rests = selection.voiceClips.filter((c) => c.cue.kind === 'encouragement');
+    expect(rests.length).toBeGreaterThan(0);
+
+    for (const clip of rests) {
+      const nextWork = timeline.workSpans.find((w) => w.rep === clip.cue.rep + 1);
+      expect(nextWork, `rest ${clip.cue.rep} has a following work span`).toBeDefined();
+      const end = clip.cue.atSec.toNumber() + clip.speechSec;
+      expect(end, `rest ${clip.cue.rep} line runs past the next work bell`).toBeLessThanOrEqual(nextWork.startSec.toNumber());
+      // And it must not be back at the start of the rest either.
+      const rest = timeline.restSpans.find((r) => r.rep === clip.cue.rep);
+      expect(clip.cue.atSec.toNumber(), `rest ${clip.cue.rep} line is at the top of the rest`).toBeGreaterThan(rest.startSec.toNumber());
+    }
+  });
+
+  it('speaks in the first two rounds whatever encouragementEvery says', () => {
+    for (const every of [1, 3, 99]) {
+      const selection = select(defaultPreset('classic-hiit-45-15'), { encouragementEvery: every });
+      const early = new Set(selection.voiceClips.filter((c) => c.cue.kind === 'encouragement' && c.cue.rep <= EARLY_ROUND_REPS).map((c) => c.cue.rep));
+      for (let rep = 1; rep <= EARLY_ROUND_REPS; rep++) {
+        expect(early.has(rep), `encouragementEvery=${every} dropped round ${rep}`).toBe(true);
+      }
+    }
+  });
+
+  it('acknowledges the round early on rather than pushing harder', () => {
+    const selection = select(defaultPreset('classic-hiit-45-15'), { encouragementEvery: 99 });
+    const early = selection.voiceClips.filter((c) => c.cue.kind === 'encouragement' && c.cue.rep <= EARLY_ROUND_REPS);
+    expect(early.length).toBe(EARLY_ROUND_REPS);
+    // Round 1 and 2 come from workEnd, so they say what happened, not what to do.
+    expect(early.map((c) => c.category)).toEqual(['roundAck', 'roundAck']);
   });
 });
 
