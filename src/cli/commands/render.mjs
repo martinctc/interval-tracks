@@ -229,7 +229,7 @@ export async function render(command) {
 
   if (!opts.dryRun) {
     log.info('');
-    return await renderAudio({ spec, timeline, selection, presetName, opts });
+    return await renderAudio({ spec, timeline, selection, presetName, opts, warmHint: warmCommandFor(command, { preset: presetName }) });
   }
 
   printPlan(timeline, selection, catalogue, { presetName });
@@ -263,7 +263,7 @@ function formatIssues(error) {
 /**
  * Render the audio, including the music bed once the engine exists.
  */
-async function renderAudio({ spec, timeline, selection, presetName, opts }) {
+async function renderAudio({ spec, timeline, selection, presetName, opts, warmHint }) {
   const { mixTrack } = await import('../../audio/mix.mjs');
   const { ffmpegAvailable } = await import('../../audio/ffmpeg.mjs');
   const { ensureDir } = await import('../../util/fs.mjs');
@@ -295,7 +295,7 @@ async function renderAudio({ spec, timeline, selection, presetName, opts }) {
     }
     if (warm.length) {
       log.warn(`  ${warm.length} spoken clip(s) are not in the cache and a render will not synthesise them.`);
-      log.warn(`  Warm them first:  ${warmCommandFor(command, { preset: presetName })}`);
+      log.warn(`  Warm them first:  ${warmHint}`);
       log.warn('  They will be silent in this render.');
     }
   }

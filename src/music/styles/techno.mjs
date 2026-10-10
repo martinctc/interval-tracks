@@ -51,24 +51,25 @@ export const techno = {
     }
 
 if (kind === 'build') {
-      // One bar, not a ramp. A two-bar build exists as `cat(quiet, loud)`, and
-      // the top-level stack() places that second bar at the *first* bar's time,
-      // so the pair renders as loud,loud - measured flat at 0.2100 then 0.2103,
-      // indistinguishable from relief. A single-bar run is placed correctly (drop
-      // is one bar and its kick lands on the work bell to 3 ms), so the build is
-      // one louder bar that steps up into the drop instead of a two-bar ramp that
-      // never arrives.
+      // The last bars of a rest, ramping into the next drop.
       //
-      // Opening a filter alone is not enough either: sweeping the riser's lowpass
-      // from 600 to 3000 Hz moved nothing measurable, because little white noise
-      // sits in that band. The step comes from gain.
+      // This used to sweep only the riser's lowpass, 600 -> 3000 Hz, and it moved
+      // nothing measurable (bars at 0.2100 then 0.2103, level with relief):
+      // little white noise sits in that band, so a filter sweep is not a volume
+      // ramp. It steps in gain now, and the open hat arrives on the last bar.
+      //
+      // It also needs one bar per chunk to land in the right order. With whole
+      // runs as chunks and stack() on top, the second bar of a two-bar build
+      // rendered at the first bar's time. One chunk per bar fixed that.
+      const isLast = barInSection >= barsInSection - 1;
+      const ramp = barsInSection <= 1 ? 1 : barInSection / (barsInSection - 1);
       return {
         drums: [
-          `s("hh ~ hh ~ hh ~ hh ~").gain(${db(-8)}).lpf(2600)`,
-          `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-5)})`,
-        ],
-        bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(${db(-16)})`],
-        chords: [`noise().lpf(3200).gain(${db(-5)}).decay(0.2)`],
+          `s("hh ~ hh ~ hh ~ hh ~").gain(${db(-9 + ramp * 5)}).lpf(${1800 + ramp * 900})`,
+          isLast ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-5)})` : '',
+        ].filter(Boolean),
+        bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(${db(-15 + ramp * 4)})`],
+        chords: [`noise().lpf(${900 + ramp * 2600}).gain(${db(-9 + ramp * 12)}).decay(0.2)`],
       };
     }
 

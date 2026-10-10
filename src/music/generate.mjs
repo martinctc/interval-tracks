@@ -21,7 +21,7 @@ import { SECTION_KINDS } from './styles/common.mjs';
 export const STYLES = { techno, house, dnb };
 
 /** How many bars at the end of a rest become a build rather than plain relief. */
-export const BUILD_BARS = 1;
+export const BUILD_BARS = 2;
 
 /**
  * How often the bassline rotates. Every bar sounds mechanical in long sections
