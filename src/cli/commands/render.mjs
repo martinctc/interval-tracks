@@ -11,6 +11,32 @@ import { log } from '../../util/logger.mjs';
 import { parseScore } from '../../music/score.mjs';
 
 /**
+ * The `voices warm` invocation that would warm exactly this render's phrases.
+ *
+ * It has to echo the flags the user actually typed, not the resolved spec. Using
+ * the spec name as a preset produced `voices warm --preset adhoc`, which fails
+ * with "unknown preset" - the tool's own recovery advice was unusable for every
+ * ad-hoc render, and those renders are the ones that most need it.
+ */
+export function warmCommandFor(command, { preset } = {}) {
+  const presetName = preset ?? command.opts().preset ?? null;
+  if (presetName) return `itm voices warm --preset ${presetName}`;
+  const typed = (key) => command.getOptionValueSource(key) === 'cli';
+  const value = (key) => command.opts()[key];
+  const parts = [];
+  if (typed('reps')) parts.push('-r', String(value('reps')));
+  if (typed('work')) parts.push('-w', String(value('work')));
+  if (typed('rest')) parts.push('-R', String(value('rest')));
+  if (typed('leadIn')) parts.push('--lead-in', String(value('leadIn')));
+  if (typed('coolDown')) parts.push('--cool-down', String(value('coolDown')));
+  if (typed('label')) parts.push('--label', JSON.stringify(value('label')));
+  if (typed('seed')) parts.push('--seed', String(value('seed')));
+  if (typed('encouragementEvery')) parts.push('--encouragement-every', String(value('encouragementEvery')));
+  if (typed('voiceId')) parts.push('--voice-id', value('voiceId'));
+  return ['itm', 'voices', 'warm', ...parts].join(' ');
+}
+
+/**
  * Merge a preset with only the flags the user actually supplied, so that
  * `--preset emom --style dnb` does not clobber the preset's reps with a
  * commander default.
@@ -218,7 +244,7 @@ export async function render(command) {
     }
     if (missing.length) {
       log.info(`               ${missing.length} of ${selection.voiceClips.length} spoken clips are not yet synthesised.`);
-      log.info(`               Warm them with:  itm voices warm --preset ${presetName ?? spec.name}`);
+      log.info(`               Warm them with:  ${warmCommandFor(command, { preset: presetName })}`);
     } else if (selection.voiceClips.length) {
       log.info(`               all ${selection.voiceClips.length} spoken clips are cached; a render would not need the model.`);
     }
@@ -269,7 +295,7 @@ async function renderAudio({ spec, timeline, selection, presetName, opts }) {
     }
     if (warm.length) {
       log.warn(`  ${warm.length} spoken clip(s) are not in the cache and a render will not synthesise them.`);
-      log.warn(`  Warm them first:  itm voices warm --preset ${presetName ?? spec.name}`);
+      log.warn(`  Warm them first:  ${warmCommandFor(command, { preset: presetName })}`);
       log.warn('  They will be silent in this render.');
     }
   }

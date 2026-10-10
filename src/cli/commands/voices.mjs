@@ -84,12 +84,19 @@ async function warm(command) {
       );
       texts = texts.filter((t) => !/\{\w+\}/.test(t));
     }
-  } else if (opts.preset) {
-    const spec = parseSpec(defaultPreset(opts.preset));
+  } else if (opts.preset || isAdHoc(command)) {
+    const spec = opts.preset
+      ? parseSpec(defaultPreset(opts.preset))
+      : parseSpec(specFromFlags(command));
     texts = await planTexts(spec);
-    label = `preset "${opts.preset}" (${texts.length} clips)`;
+    label = opts.preset
+      ? `preset "${opts.preset}" (${texts.length} clips)`
+      : `this workout (${texts.length} clips)`;
   } else {
-    throw new Error('specify --category <name> or --preset <name> so we know what to synthesise');
+    throw new Error(
+      'specify --preset <name>, --category <name>, or the same -r/-w/-R flags ' +
+        'you rendered with, so we know what to synthesise'
+    );
   }
 
   const voice = {
@@ -127,6 +134,32 @@ async function warm(command) {
 }
 
 /** The distinct texts a plan will actually speak. */
+/**
+ * Whether the caller described a workout directly rather than naming a preset.
+ *
+ * Asked by provenance, not by value: `--reps` and friends carry defaults, so
+ * "does this option exist" would call every invocation ad-hoc.
+ */
+function isAdHoc(command) {
+  return ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'label', 'seed', 'encouragementEvery'].some(
+    (key) => command.getOptionValueSource(key) === 'cli'
+  );
+}
+
+/** Build a spec from only the flags that were actually typed. */
+function specFromFlags(command) {
+  const opts = command.opts();
+  const spec = {};
+  const copy = (key, target = key) => {
+    if (command.getOptionValueSource(key) === 'cli') spec[target] = opts[key];
+  };
+  for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'label', 'seed']) copy(key);
+  if (command.getOptionValueSource('encouragementEvery') === 'cli') {
+    spec.voice = { encouragementEvery: opts.encouragementEvery };
+  }
+  return spec;
+}
+
 async function planTexts(spec) {
   const catalogue = await loadCatalogue();
   const timeline = buildTimeline(spec);
@@ -152,6 +185,17 @@ export function registerVoicesCommand(program) {
     .description('synthesise phrases into the cache so renders never have to')
     .option('--category <name>', 'warm one catalogue category')
     .option('--preset <name>', 'warm every clip a preset needs')
+    // The same flags render takes. `voices warm --preset <spec name>` never
+    // worked - it names an output, not a preset - so without these an ad-hoc
+    // render had no way to warm its phrases at all.
+    .option('-r, --reps <n>', 'rounds, when warming an ad-hoc workout')
+    .option('-w, --work <sec>', 'work interval seconds')
+    .option('-R, --rest <sec>', 'rest interval seconds')
+    .option('--lead-in <sec>', 'countdown before the first interval')
+    .option('--cool-down <sec>', 'music and outro after the last interval')
+    .option('--label <text>', 'spoken in the intro')
+    .option('--seed <n>', 'seed, which affects phrase choice')
+    .option('--encouragement-every <n>', 'speak encouragement in every Nth rest')
     .option('--provider <provider>', `provider to use (${Object.keys(PROVIDERS).join(', ')})`, 'kokoro')
     .option('--voice-id <id>', 'voice id', 'af_heart')
     .option('--voice-speed <speed>', 'speech rate', '1.0')
