@@ -11,36 +11,41 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 
 ## Current state
 
-**P0, P1, P2 and P3 complete. P4 not started.**
+**P0–P4 complete. P5 partly done.** Read `docs/handover.md` first — it says what
+is outstanding and what is deliberately parked.
 
 | Path | Status |
 | --- | --- |
-| `docs/decisions.md` | Complete — binding constraints D1–D9, open questions Q1–Q4 |
-| `docs/execution-plan.md` | Complete — phases P0–P5 with exit criteria |
-| `docs/p0-findings.md` | Complete — measured spike results; **read this before P4** |
-| `content/catalogue.seed.json` | Seeded — the phrase brainstorm, no `form` category |
-| `bin/`, `src/util/`, `src/cli/` | P0 scaffolding; `itm preflight` works |
-| `src/plan/` | P1 — schema, snap, timeline, presets |
-| `src/content/`, `src/tts/` | P2 — catalogue, selection, TTS, voice cache |
-| `src/audio/` | P3 — DSP, bells, drums, ffmpeg, mixer |
-| `spike/` | Reproduction scripts for every P0 measurement, plus `p3-verify.mjs` |
+| `docs/handover.md` | **Start here.** State, open items, and the bugs that cost the most time |
+| `docs/decisions.md` | Binding constraints D1–D9, open questions Q1–Q4 |
+| `docs/execution-plan.md` | Phases P0–P5 with exit criteria |
+| `docs/p0-findings.md` | Measured Strudel behaviour; **read before touching `src/music/`** |
+| `content/catalogue.seed.json` | Phrase catalogue, no `form` category, plus `roundAck` |
+| `content/score.techno` | Hand-editable music; see `itm score` |
+| `bin/`, `src/util/`, `src/cli/` | CLI: `render`, `score`, `audition`, `voices`, `preflight` |
+| `src/plan/` | Schema, snap, timeline, presets |
+| `src/content/`, `src/tts/` | Catalogue, phrase selection, TTS, voice cache |
+| `src/audio/` | DSP, bells, drums, ffmpeg, mixer |
+| `src/music/` | Strudel generator, styles, renderer, score |
+| `spike/` | Measurement scripts behind the comments in the code |
 
 Working commands:
 
 ```bash
-npm test                 # 252 passing
+npm test                 # 339 passing
 node bin/itm.mjs preflight
-node bin/itm.mjs presets
-node bin/itm.mjs voices list
-node bin/itm.mjs voices warm --preset classic-hiit-45-15
-node bin/itm.mjs audition                               # judge cues, drums, voices by ear
-node bin/itm.mjs render --preset bells-only-45-15        # writes an MP3
 node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
-node spike/p3-verify.mjs                                 # check cue timing in a render
+node bin/itm.mjs render --preset classic-hiit-45-15       # 12 min track in ~55 s
+node bin/itm.mjs score -o content/score.techno             # dump the music as text
+node bin/itm.mjs render --score content/score.techno
+node bin/itm.mjs voices warm --preset classic-hiit-45-15
+node bin/itm.mjs audition                                 # judge cues, drums, voices by ear
+node spike/p4-levels.mjs 2 45 15 techno --bars           # per-bar level by section
+node spike/p4-align.mjs out/x.mp3 45 128                  # kick vs bell, in ms
 ```
 
-`render` on a style with a music engine exits 1 and says so; `--force` renders the
-cue layer alone. The music engine arrives in P4.
+A render never synthesises speech — it only mixes. Warm the cache first or the
+lines are silent; the warning it prints is a runnable command.
 
 ## Setup on a fresh machine
 

@@ -230,6 +230,7 @@ src/audio/             DSP, bells, drum kits, mixing, ffmpeg
 src/music/             Strudel generator, styles, renderer, score
 tests/                 vitest
 spike/                 measurement scripts behind the comments in the code
+docs/handover.md       current state and what is outstanding — start here
 docs/decisions.md      binding design decisions D1-D9
 docs/execution-plan.md phase plan
 docs/p0-findings.md    measured Strudel behaviour

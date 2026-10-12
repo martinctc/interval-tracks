@@ -1,0 +1,153 @@
+# Handover
+
+Where this is, what is outstanding, and what is deliberately not done. Written to
+be picked up cold — no need to read the git history first.
+
+**Last updated:** after `a15477e`. 339 tests passing, 17 files.
+
+---
+
+## Where it is
+
+| Phase | State |
+| --- | --- |
+| P0 scaffolding, P1 plan/timeline, P2 content/TTS, P3 bells/mix | complete |
+| P4 Strudel music | complete and verified |
+| P5 polish | README done; preset JSON files not started |
+
+The prototype's definition of done is met: bells mark every work start, work end
+and interval midpoint, and the boundaries coincide with bar lines — a kick lands
+within **3 ms** of the bell (measured 44.997 s against the 45 s work bell,
+59.996 s against the round-2 start).
+
+A full 12-minute track renders in **~55 s**.
+
+## What it does today
+
+```bash
+itm render --preset classic-hiit-45-15 -o out/workout.mp3
+itm render --preset classic-hiit-45-15 --dry-run    # inspect without rendering
+itm score -o content/score.techno                   # dump the music as editable text
+itm render --score content/score.techno             # play an edited score back
+itm audition                                          # judge cues/drums/voices by ear
+itm preflight                                         # check ffmpeg/Chromium/Kokoro
+```
+
+See `README.md` for the full flag list and the audio vocabulary.
+
+---
+
+## Open items
+
+### Needs your ears
+
+| | |
+| --- | --- |
+| **Q2** midpoint ping timbre | `docs/decisions.md` marks it "(ear)". Does the 1320 Hz double ping stay distinguishable from the boundary bells *while moving*? |
+| **Q4** loudness target | −14 LUFS (streaming-safe) vs −9 (punchier, better on a gym speaker). Music currently sits at RMS 0.164. |
+| **Voice density** | 10 spoken clips across 12 rounds. Does round 2 feel like where the hand-holding should stop? `EARLY_ROUND_REPS` in `src/content/select.mjs` is the dial. |
+
+### Real bug, unfixed
+
+**Two voice cues can collide inside one rest.** `--encouragement-every 3` and the
+fixed cues (halfway, final round) are chosen independently, so on
+`classic-hiit-45-15` round 6 gets:
+
+```
+6:02.37  encouragement    "Come back stronger."
+6:05.63  trackHalfway     "Halfway there."     3.3s later
+```
+
+`src/content/select.mjs` comments that fixed slots are chosen first "so that
+fixed phrasing cannot be displaced by them". It does not work — both are placed,
+back to back at the tail of the rest. Tail anchoring (`f99bee0`) made it audible
+by clustering both lines where they can collide instead of spreading them.
+
+Fix: skip encouragement in any rest that already carries a fixed cue.
+
+### Not started
+
+- **P5 preset JSON files.** The plan asks for `presets/*.json`; presets are still
+  hardcoded in `src/plan/presets.mjs`.
+- **Q1, Q3** in `docs/decisions.md`. Both should be closable from evidence
+  already in the repo.
+
+### Deliberately parked
+
+- **`house` and `dnb` styles.** All presets now name `techno`, on the grounds
+  that the three were indistinguishable by ear. Both still render. **`dnb` has an
+  unfixed bug**: its rest measures louder than its work (0.241 vs 0.19) — the same
+  inversion fixed for techno in `2a47b92`. It is dead code until revived.
+- **`spike/p3-verify.mjs` gives a false negative** on any music render: it
+  reports 0 onsets because its threshold assumes a bells-only signal.
+  `spike/p4-align.mjs` supersedes it for music.
+
+---
+
+## Where things went sideways, and what it cost
+
+Five bugs in this phase shared a shape: **nothing announced itself.** Each looked
+correct and produced plausible audio. They were found by measuring the render, not
+by reading the code, and four of the five had been present while the output sounded
+merely "a bit off" rather than broken.
+
+| Commit | What was actually wrong |
+| --- | --- |
+| `2a47b92` | `gain()` is linear, so every decibels value was a *20× amplification*. Rest was the loudest thing in the mix. |
+| `2a47b92` | A windowed pattern was tiled across the query window instead of clipped — 120 haps where 62 belonged. |
+| `2a47b92` | The slice index was used as a bar index, so every slice replayed bars it had already played. |
+| `f64bd82` | Sections were emitted as whole runs of differing length into one `stack()`, which misaligned them. |
+| `a9095a0` | Hats and claps were 7 steps to the bar (0.571 beats), and the chord stab was a triplet. "Felt like experimental off-beat techno" — literally. |
+
+Two more that were self-inflicted, both worth remembering:
+
+- `a2d914c` shipped a regression: `warmCommandFor(command, …)` was called inside
+  a function that never had `command` in scope. **It survived because the
+  verification path warmed the cache first**, so the broken branch never ran, and
+  the tests covered the helper in isolation rather than the wiring that calls it.
+  Testing a function is not the same as testing that it is called correctly.
+- Twice in one session a PowerShell replacement silently failed on backticks, and
+  I believed the edit had landed. **Use the `write`/`edit` tools for source, not
+  `Set-Content` string replacement.** `node --check` after every edit.
+
+## Traps worth not re-learning
+
+Full list in `AGENTS.md`. These are the ones that cost the most time:
+
+- **`gain()` is a linear multiplier.** `gain(-12)` amplifies 12×. Use `db()` from
+  `src/music/styles/common.mjs`. A negative number there is never attenuation.
+- **A mini-notation sequence of N tokens spans one bar**, so its steps are `4/N`
+  beats apart. N must divide 4 evenly. `npm test` now enforces this.
+- **Strudel tiles a windowed pattern rather than clamping it.** `generateMusic`
+  must `.late(fromBar)` to put bars at their absolute position.
+- **All section chunks must be exactly one cycle.** Mixing chunk spans corrupts
+  the arrangement. `slowcat` and `stack` were both tried and both wrong.
+- **A `--dry-run` number can be real even when it looks absurd.** `itm score
+  --preset X` was broken for *every* preset and the obvious smoke test passed,
+  because the one path that worked was the one case never tried.
+
+## Method that worked
+
+- Measure the render. `spike/p4-levels.mjs` reports per-bar RMS by section and is
+  how every level claim here was checked. `--bars` resolves to one bar, which is
+  what exposed the build that was not building.
+- Write the diagnostic spike before the fix. Half of these bugs were found by a
+  probe that answered "is my measurement wrong or is the code wrong?" — and in
+  two cases the answer was the measurement, which would otherwise have been
+  "fixed" for no reason.
+- Prefer a guard to a fix. The beat-grid test and the warm-command test each name
+  the offending value in their failure message, and the grid test immediately
+  caught a seventh off-grid pattern the spike had missed.
+
+## Reproducing a check
+
+```bash
+npm test                                  # 339 passing
+node bin/itm.mjs preflight
+node spike/p4-levels.mjs 2 45 15 techno --bars   # per-bar level by section
+node spike/p4-grid.mjs                    # any sequence off the beat grid
+node spike/p4-align.mjs out/x.mp3 45 128  # kick vs bell, in ms
+node spike/p4-query.mjs 7 10              # hap count vs query position
+node spike/p4-vocab.mjs                   # which Strudel expressions actually render
+node spike/p4-gain.mjs                    # linear vs dB, measured
+```
