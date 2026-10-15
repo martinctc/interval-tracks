@@ -81,6 +81,29 @@ Default placement:
 Believed-about-chat-level: roughly **4–8 spoken clips** for a 12-round track.
 Achievable because progress and encouragement share slots rather than stacking.
 
+### Where in a rest a line lands
+
+A rest carries at most one spoken line, and the anchor depends on what the line is
+about, because the two categories talk about different times:
+
+| Category | Anchored | Why |
+| --- | --- | --- |
+| `roundAck` | onto the work-end bell: `ROUND_ACK_HEAD_GAP_SEC` (0.35 s) after it starts | Retrospective: "First round done." is a verdict on the work that just stopped. |
+| `encouragement` | tail of the rest | Prospective: it reads as the cue for the round about to start, not commentary on the rest you are already in. |
+| `progress` (derived) | tail of the rest, `PROGRESS_TAIL_GAP_SEC` before the next bell | Same reasoning as encouragement. |
+
+Two consequences that are easy to get wrong:
+
+- A head-anchored line **deliberately overlaps the work-end bell**. Waiting for the
+  bell to finish is the trap: it runs 1.36 s (measured: -6 dB by 0.34 s, -12 dB by
+  0.84 s, -20 dB by 1.28 s), so any gap wider than that leaves *no* overlap plus a
+  beat of dead air, and the line reads as detached from the boundary it comments on.
+  Starting at 0.35 s puts the voice over the bell's decay while the attack still
+  lands clean - boundary first, then words.
+- Head anchoring makes a line *earlier*, so it fits more easily than a tail-anchored
+  one, but it must still be checked against the next work bell. A rest too short for
+  both the bell and the line goes silent (D3).
+
 ## D4 — Two distinct "halfway" concepts
 
 **Status:** accepted

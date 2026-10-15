@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { parseSpec } from '../../src/plan/schema.mjs';
 import { buildTimeline, CUE_KINDS } from '../../src/plan/timeline.mjs';
 import { loadCatalogue } from '../../src/content/catalogue.mjs';
-import { selectPhrases, eligible, estimateSpeechSeconds, REJECTIONS, EARLY_ROUND_REPS } from '../../src/content/select.mjs';
+import { selectPhrases, eligible, estimateSpeechSeconds, REJECTIONS, EARLY_ROUND_REPS, ROUND_ACK_HEAD_GAP_SEC } from '../../src/content/select.mjs';
 import { defaultPreset, PRESET_NAMES } from '../../src/plan/presets.mjs';
 import { Rat } from '../../src/util/rational.mjs';
 
@@ -103,6 +103,61 @@ describe('rest lines land before the next work bell, not after the last one', ()
     // Round 1 and 2 come from workEnd, so they say what happened, not what to do.
     expect(early.map((c) => c.category)).toEqual(['roundAck', 'roundAck']);
   });
+
+  /**
+   * Regression: round acknowledgements were tail-anchored like encouragement, so
+   * "First round done. Settle in." played at the *end* of the rest - eleven seconds
+   * after the work bell on sprint-30-15. It is a verdict on the work that just
+   * stopped, so it belongs on that bell. Encouragement stays in the tail, where it
+   * reads as the cue for the round about to start.
+   *
+   * It deliberately overlaps the bell rather than waiting it out: the workEnd bell
+   * runs 1.36 s, so a gap wider than that leaves no overlap and a beat of dead air.
+   */
+  const WORK_END_BELL_SEC = 1.36;
+
+  it('speaks a round acknowledgement on the work-end bell, not at the end of the rest', () => {
+    for (const name of PRESET_NAMES) {
+      const timeline = buildTimeline(parseSpec(defaultPreset(name)));
+      const selection = select(defaultPreset(name));
+      const acks = selection.voiceClips.filter((c) => c.category === 'roundAck');
+      if (acks.length === 0) continue;
+
+      for (const ack of acks) {
+        const rest = timeline.restSpans.find((r) => r.rep === ack.cue.rep);
+        expect(rest, `${name}: round ${ack.cue.rep} has no rest`).toBeDefined();
+
+        // The rest begins where the work bell stopped.
+        const offset = ack.cue.atSec.toNumber() - rest.startSec.toNumber();
+        expect(offset, `${name} round ${ack.cue.rep} ack is ${offset.toFixed(2)}s into the rest`).toBeCloseTo(ROUND_ACK_HEAD_GAP_SEC, 3);
+
+        // It must overlap the bell's decay, not wait it out.
+        expect(offset, `${name} round ${ack.cue.rep} ack waits for the bell to finish - no overlap`)
+          .toBeLessThan(WORK_END_BELL_SEC);
+
+        // But it must not talk over the attack, which is where the boundary reads.
+        expect(offset, `${name} round ${ack.cue.rep} ack lands on the bell's attack`).toBeGreaterThan(0.1);
+
+        // Head anchoring moves the line earlier, so it must still land inside the rest.
+        expect(ack.cue.atSec.toNumber() + ack.speechSec, `${name} round ${ack.cue.rep} ack runs past the next work bell`)
+          .toBeLessThanOrEqual(rest.endSec.toNumber());
+      }
+    }
+  });
+
+  it('keeps encouragement in the tail of the rest', () => {
+    // The two categories must not drift into the same anchor.
+    const timeline = buildTimeline(parseSpec(defaultPreset('classic-hiit-45-15')));
+    const selection = select(defaultPreset('classic-hiit-45-15'), { encouragementEvery: 1 });
+    const encouragements = selection.voiceClips.filter((c) => c.category === 'encouragement');
+    expect(encouragements.length).toBeGreaterThan(0);
+    for (const clip of encouragements) {
+      const rest = timeline.restSpans.find((r) => r.rep === clip.cue.rep);
+      const offset = clip.cue.atSec.toNumber() - rest.startSec.toNumber();
+      expect(offset, `round ${clip.cue.rep} encouragement moved to the head of the rest`)
+        .toBeGreaterThan(ROUND_ACK_HEAD_GAP_SEC);
+    }
+  });
 });
 
 describe('eligibility gating', () => {
@@ -168,6 +223,74 @@ describe('eligibility gating', () => {
     });
     expect(result.eligible).toHaveLength(0);
     expect(result.rejected[0].reason).toBe(REJECTIONS.UNSATISFIED_REQUIRES);
+  });
+});
+
+describe('one line per rest', () => {
+  /**
+   * Regression: rest lines and the fixed cues were chosen independently, so a rest
+   * could carry two spoken lines at once. Tail anchoring made it audible by
+   * clustering both at the end of the rest -- on classic-hiit-45-15 with
+   * --encouragement-every 3, round 6 got encouragement at 6:02.37 followed by
+   * "Halfway there" at 6:05.63. The derived progress line overlapped a rest line
+   * by 1.27 s.
+   *
+   * Silence is the correct fallback here (D3), so the fix drops the rest line
+   * rather than moving the fixed phrasing.
+   */
+  const MIN_GAP_SEC = 2;
+
+  function clipsInOrder(selection) {
+    return selection.voiceClips
+      .map((c) => ({
+        category: c.category,
+        rep: c.cue.rep,
+        start: c.cue.atSec.toNumber(),
+        end: c.cue.atSec.toNumber() + c.speechSec,
+      }))
+      .sort((a, b) => a.start - b.start);
+  }
+
+  for (const every of [1, 2, 3, 99]) {
+    it(`keeps spoken clips from crowding each other at encouragementEvery ${every}`, () => {
+      for (const name of PRESET_NAMES) {
+        for (let seed = 1; seed <= 10; seed++) {
+          const selection = select(defaultPreset(name), { encouragementEvery: every, seed });
+          const clips = clipsInOrder(selection);
+          for (let i = 1; i < clips.length; i++) {
+            const prev = clips[i - 1];
+            const gap = clips[i].start - prev.end;
+            const where = `${name} every=${every} seed=${seed}: "${prev.category}" (round ${prev.rep}) -> "${clips[i].category}" (round ${clips[i].rep})`;
+            expect(gap, `${where} overlap or crowd each other`).toBeGreaterThanOrEqual(MIN_GAP_SEC);
+          }
+        }
+      }
+    });
+  }
+
+  it('never puts a rest line in the rest that runs into the halfway cue', () => {
+    const selection = select(defaultPreset('classic-hiit-45-15'), { encouragementEvery: 1 });
+    const halfway = selection.voiceClips.find((c) => c.category === 'trackHalfway');
+    const crowding = selection.voiceClips.filter(
+      (c) => c.cue.kind === 'encouragement' && c.cue.rep === halfway.cue.rep - 1
+    );
+    expect(crowding, 'the rest before the halfway cue also speaks').toHaveLength(0);
+    expect(
+      selection.notes.some((n) => n.rep === halfway.cue.rep - 1 && /next round already speaks/.test(n.reason ?? '')),
+      'and the dry-run says why it went quiet'
+    ).toBe(true);
+  });
+
+  it('keeps the derived progress line out of a rest that already speaks', () => {
+    for (const every of [1, 2, 3]) {
+      const selection = select(defaultPreset('classic-hiit-45-15'), { encouragementEvery: every });
+      const progress = selection.voiceClips.find((c) => c.category === 'progress');
+      if (!progress) continue;
+      const spokenRest = selection.voiceClips.find(
+        (c) => c.cue.kind === 'encouragement' && c.cue.rep === progress.cue.rep - 1
+      );
+      expect(spokenRest, `encouragementEvery=${every}: progress shares rest ${progress.cue.rep - 1}`).toBeUndefined();
+    }
   });
 });
 

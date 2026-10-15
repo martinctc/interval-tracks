@@ -3,7 +3,7 @@
 Where this is, what is outstanding, and what is deliberately not done. Written to
 be picked up cold — no need to read the git history first.
 
-**Last updated:** after `a15477e`. 339 tests passing, 17 files.
+**Last updated:** after the one-line-per-rest fix. 347 tests passing, 17 files.
 
 ---
 
@@ -21,6 +21,25 @@ within **3 ms** of the bell (measured 44.997 s against the 45 s work bell,
 59.996 s against the round-2 start).
 
 A full 12-minute track renders in **~55 s**.
+
+Two placement fixes landed since `a15477e`, both found by listening rather than by
+reading code:
+
+- **One line per rest.** Rest lines and the fixed cues were chosen independently, so
+  a rest could carry two spoken lines at once — worst case the derived progress line
+  overlapped a rest line by 1.27 s. A rest now takes one line.
+- **A round acknowledgement is spoken on the work-end bell, not at the tail of the
+  rest.** `roundAck` ("First round done. Settle in.") was anchored like encouragement,
+  so it played ~11 s after the work bell on a 15 s rest, which read as commentary on
+  the rest you were already in. It is retrospective, so it now follows the work-end
+  bell by `ROUND_ACK_HEAD_GAP_SEC` (0.35 s), overlapping the bell's decay rather than
+  waiting it out. `encouragement` and the derived `progress` line stay tail-anchored —
+  they are prospective. The rule is written up under D3 in `docs/decisions.md`.
+
+A caution that cost time: the render in `out/` is a snapshot, and the anchor fix
+above was made *after* the last `out/sprint-30-15.mp3` was written, so the file did
+not show the fix. **Re-render before judging a timing change**, or you are listening
+to the previous behaviour.
 
 ## What it does today
 
@@ -46,24 +65,6 @@ See `README.md` for the full flag list and the audio vocabulary.
 | **Q2** midpoint ping timbre | `docs/decisions.md` marks it "(ear)". Does the 1320 Hz double ping stay distinguishable from the boundary bells *while moving*? |
 | **Q4** loudness target | −14 LUFS (streaming-safe) vs −9 (punchier, better on a gym speaker). Music currently sits at RMS 0.164. |
 | **Voice density** | 10 spoken clips across 12 rounds. Does round 2 feel like where the hand-holding should stop? `EARLY_ROUND_REPS` in `src/content/select.mjs` is the dial. |
-
-### Real bug, unfixed
-
-**Two voice cues can collide inside one rest.** `--encouragement-every 3` and the
-fixed cues (halfway, final round) are chosen independently, so on
-`classic-hiit-45-15` round 6 gets:
-
-```
-6:02.37  encouragement    "Come back stronger."
-6:05.63  trackHalfway     "Halfway there."     3.3s later
-```
-
-`src/content/select.mjs` comments that fixed slots are chosen first "so that
-fixed phrasing cannot be displaced by them". It does not work — both are placed,
-back to back at the tail of the rest. Tail anchoring (`f99bee0`) made it audible
-by clustering both lines where they can collide instead of spreading them.
-
-Fix: skip encouragement in any rest that already carries a fixed cue.
 
 ### Not started
 
@@ -142,7 +143,7 @@ Full list in `AGENTS.md`. These are the ones that cost the most time:
 ## Reproducing a check
 
 ```bash
-npm test                                  # 339 passing
+npm test                                  # 347 passing
 node bin/itm.mjs preflight
 node spike/p4-levels.mjs 2 45 15 techno --bars   # per-bar level by section
 node spike/p4-grid.mjs                    # any sequence off the beat grid

@@ -180,6 +180,14 @@ export function selectPhrases(timeline, catalogue, { encouragementEvery = null, 
   const bells = [];
   const notes = [];
   const rejections = [];
+  /**
+   * Rounds whose work start already carries a fixed spoken cue, and rests that
+   * have already been spoken into. Both are used to keep one rest to one line:
+   * a rest line is tail-anchored, so anything else at that tail collides with it
+   * rather than sitting alongside it.
+   */
+  const cueAtWorkStart = new Set();
+  const spokenRests = new Set();
   const workSec = spec.work.toNumber();
   const everyNthRest = encouragementEvery ?? spec.voice.encouragementEvery ?? 3;
 
@@ -260,7 +268,10 @@ export function selectPhrases(timeline, catalogue, { encouragementEvery = null, 
         // Speech at work start is off by default: the bell already says it.
         if (spec.cues.workStartVoice) {
           const clip = fillVoice(cue, 'workStart');
-          if (clip) voiceClips.push(clip);
+          if (clip) {
+            voiceClips.push(clip);
+            cueAtWorkStart.add(cue.rep);
+          }
         }
         break;
       }
@@ -285,14 +296,20 @@ export function selectPhrases(timeline, catalogue, { encouragementEvery = null, 
       case CUE_KINDS.TRACK_HALFWAY: {
         if (!spec.cues.progress) break;
         const clip = fillVoice(cue, 'trackHalfway');
-        if (clip) voiceClips.push(clip);
+        if (clip) {
+          voiceClips.push(clip);
+          cueAtWorkStart.add(cue.rep);
+        }
         break;
       }
 
       case CUE_KINDS.FINAL_ROUND: {
         if (!spec.cues.progress) break;
         const clip = fillVoice(cue, 'finalRound');
-        if (clip) voiceClips.push(clip);
+        if (clip) {
+          voiceClips.push(clip);
+          cueAtWorkStart.add(cue.rep);
+        }
         break;
       }
 
@@ -319,7 +336,8 @@ export function selectPhrases(timeline, catalogue, { encouragementEvery = null, 
  */
 
 // Encouragement and derived progress live in the rest periods, chosen after the
-// fixed slots so that fixed phrasing cannot be displaced by them.
+// fixed slots so that fixed phrasing cannot be displaced by them, and never in a
+// rest that a fixed cue already speaks into.
 for (const rest of restSpans) {
     const nextWork = timeline.workSpans.find((w) => w.rep === rest.rep + 1);
     if (!nextWork) continue;
@@ -346,16 +364,39 @@ for (const rest of restSpans) {
       continue;
     }
 
+    // The fixed cues are placed before this loop, so a rest that runs into one of
+    // them is already spoken into. The fixed phrasing wins: it states a fact about
+    // where you are in the workout, and two lines tail-anchored to the same bell
+    // are heard as one garbled one.
+    if (cueAtWorkStart.has(nextWork.rep)) {
+      notes.push({ code: 'rest-skipped', rep: rest.rep, reason: 'the next round already speaks' });
+      continue;
+    }
+
     const clip = fillVoice(slot, category, { restSec });
     if (clip) {
       // Re-anchor after selection, because only now is the spoken length known.
-      // A line starting as the bell stops is heard as part of the rest; a line
-      // finishing just before the next bell is heard as the cue it is.
-      clip.cue = {
-        ...clip.cue,
-        atSec: anchorToTail(rest.startSec, nextWork.startSec, clip.speechSec),
-      };
+      //
+      // The two categories want opposite anchors, because they talk about different
+      // things. An acknowledgement is retrospective - "First round done." is a
+      // verdict on the work that just stopped - so it sits on the work-end bell,
+      // overlapping its decay. Encouragement is prospective and belongs in the tail,
+      // where it reads as the cue for the round about to start rather than
+      // commentary on the rest you are already in.
+      const atSec = category === 'roundAck'
+        ? rest.startSec.add(Rat.of(ROUND_ACK_HEAD_GAP_SEC))
+        : anchorToTail(rest.startSec, nextWork.startSec, clip.speechSec);
+
+      // Head anchoring can in principle run past the next bell in a rest too short
+      // for both. Silence beats a clipped line (D3).
+      if (atSec.add(Rat.of(clip.speechSec)).gt(nextWork.startSec)) {
+        notes.push({ code: 'rest-silent', rep: rest.rep, reason: 'no room after the work bell' });
+        continue;
+      }
+
+      clip.cue = { ...clip.cue, atSec };
       voiceClips.push(clip);
+      spokenRests.add(rest.rep);
     } else notes.push({ code: 'rest-silent', rep: rest.rep, reason: 'no eligible phrase' });
   }
 
@@ -365,7 +406,11 @@ for (const rest of restSpans) {
   if (spec.cues.progress && voiceEnabled && spec.voice.enabled) {
     const viable = restSpans.filter((rest) => {
       if (rest.durationSec.toNumber() < MIN_ENCOURAGEMENT_REST_SEC) return false;
-      return Boolean(timeline.workSpans.find((w) => w.rep === rest.rep + 1));
+      const next = timeline.workSpans.find((w) => w.rep === rest.rep + 1);
+      if (!next) return false;
+      // Same collision as above: the rest line and the derived progress line are
+      // both tail-anchored, so they would stack on one another.
+      return !spokenRests.has(rest.rep) && !cueAtWorkStart.has(next.rep);
     });
     const target = viable[Math.floor(viable.length / 3)];
     if (target) {
@@ -433,3 +478,14 @@ export const EARLY_ROUND_REPS = 2;
 
 /** Gap left before the next round starts, so a line never runs into the bell. */
 export const PROGRESS_TAIL_GAP_SEC = 0.25;
+
+/**
+ * How long after the work-end bell a round acknowledgement starts.
+ *
+ * Deliberately *inside* the bell: the workEnd bell runs 1.36 s, at -6 dB by 0.34 s
+ * and -12 dB by 0.84 s. Waiting for it to finish leaves no overlap and a beat of
+ * dead air, so the line reads as detached from the boundary it is commenting on.
+ * Starting at 0.35 s puts the voice over the bell's decay while the attack still
+ * lands clean - the boundary signal is heard first, then the words.
+ */
+export const ROUND_ACK_HEAD_GAP_SEC = 0.35;

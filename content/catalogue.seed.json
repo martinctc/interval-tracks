@@ -390,7 +390,7 @@
     },
     {
       "name": "roundAck",
-      "description": "Early-round acknowledgements. Said just before the next work bell so the listener hears the bell and the words as one cue.",
+      "description": "Early-round acknowledgements. Said immediately after the work-end bell, because they are a verdict on the work that just stopped rather than a cue for the round about to start.",
       "phrases": [
         {
           "id": "ack.first_round",
