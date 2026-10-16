@@ -50,11 +50,15 @@ export const TARGET_SLICE_SEC = 8;
 export const SLICE_PAD_SEC = 1;
 
 export class MusicRenderer {
-  constructor({ sampling_rate = PROJECT_RATE, targetSliceSec = TARGET_SLICE_SEC, padSec = SLICE_PAD_SEC, headless = true } = {}) {
+  constructor({ sampling_rate = PROJECT_RATE, targetSliceSec = TARGET_SLICE_SEC, padSec = SLICE_PAD_SEC, headless = true, publicDir = dirtDir() } = {}) {
     this.sampling_rate = sampling_rate;
     this.targetSliceSec = targetSliceSec;
     this.padSec = padSec;
     this.headless = headless;
+    // The directory the drum samples are served from. Callers pass whatever
+    // resolveDrumSamples() chose, so the served dir and the samples({...}) map
+    // always come from the same place and cannot drift apart.
+    this.publicDir = publicDir;
     this.server = null;
     this.browser = null;
     this.url = null;
@@ -70,7 +74,7 @@ export class MusicRenderer {
     // form of samples(). Keeping the names bare sidesteps both.
     this.server = await createServer({
       root: HARNESS_ROOT,
-      publicDir: dirtDir(),
+      publicDir: this.publicDir,
       logLevel: 'error',
       server: { host: '127.0.0.1', port: 0 },
     });

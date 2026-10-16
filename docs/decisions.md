@@ -152,6 +152,14 @@ Three styles in `src/music/styles/`. Target BPM ranges:
 `bells-only` is also required as a genre since D3 makes bells-first a real
 product (see the bells-only milestone at P3).
 
+Each genre is its own tune, not just its own drum bed. A style declares
+`key` / `scale` / `chordDegree` (techno A minor, house D dorian with the chord on
+the IV, dnb F minor) and threads them through `bassline()` / `chordNotes()`. Until
+those fields existed every style was hard-wired to A minor via `chordNotes(0, 4)`,
+so all three rotated the same three bass pitches (a, d, f) and the same
+`<a4 c5 e5>` stab — different drums, identical tune, and no way to tell them
+apart by ear.
+
 ## D7 — Output format: MP3
 
 **Status:** accepted
@@ -173,7 +181,18 @@ Drum one-shots come from `tidalcycles/dirt-samples`, fetched **per voice** into
 we use are fetched: **426 KB**, not the ~17 MB of the machine-kit directories.
 
 This keeps two properties the synthesized pack also had: no network at render
-time, and determinism (these are fixed files, unlike Strudel's unseeded `noise()`).
+time **once the pack is cached**, and determinism (these are fixed files, unlike
+Strudel's unseeded `noise()`).
+
+The pack is fetched on the **first music render** if it is not already present
+(426 KB, once), which is what `preflight` and the execution plan both describe.
+If it cannot be fetched — no network, or a partial cache — the missing voices
+fall back to the synthesized pack per voice and the render warns (`auto`
+semantics). The one thing it must never do is emit `samples({})`: Strudel ships
+no drum samples, so that plays **no drums at all**, silently. A render used to do
+exactly that when the pack was absent, which left only the melodic layer — and
+because that layer was identical across genres (see D6), every style rendered as
+the same track. `resolveDrumSamples()` now guarantees a six-voice map.
 
 Both kits were auditioned side by side via `itm audition --kits`. `--drums` now
 defaults to `dirt`; `--drums synth` remains for fully offline use. Both expose

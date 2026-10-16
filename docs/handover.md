@@ -3,7 +3,7 @@
 Where this is, what is outstanding, and what is deliberately not done. Written to
 be picked up cold — no need to read the git history first.
 
-**Last updated:** after the one-line-per-rest fix. 347 tests passing, 17 files.
+**Last updated:** after the style-key and silent-drums fixes. 358 tests passing, 17 files.
 
 ---
 
@@ -41,6 +41,27 @@ above was made *after* the last `out/sprint-30-15.mp3` was written, so the file 
 not show the fix. **Re-render before judging a timing change**, or you are listening
 to the previous behaviour.
 
+Two more bugs, both found by asking "why do house, dnb and techno sound the same
+when the code looks so different?" They compound, and each alone explains the
+symptom:
+
+- **Every genre was in the same key.** `techno`, `house` and `dnb` all called
+  `chordNotes(0, 4)` and `bassline(..., { octave: 2 })` with the defaults, which
+  are A minor, so each rotated the same three bass pitches (a, d, f) and the same
+  `<a4 c5 e5>` stab. Only the drums, filters and tempo differed — so the ear, which
+  names a tune by its melody and harmony, heard one track. Each style now carries
+  `key` / `scale` / `chordDegree` (techno A minor, house D dorian with the chord on
+  the IV, dnb F minor). See D6.
+- **A render could silently lose every drum hit.** The render path resolved its
+  sample map with `dirtSampleMap()`, which runs with the network disabled and no
+  fallback. On any machine where the dirt pack had never been fetched it returned
+  `{}`, so Strudel was told `samples({})` — and since Strudel ships no drum samples,
+  it played no drums at all. What survived was the melodic layer above, which was
+  genre-identical, so the "same track" symptom was total. `render` now resolves
+  drums through `resolveDrumSamples()`: one fetch on first use, per-voice fallback
+  to the synthesized pack if that fails, and it never returns a map missing a voice.
+  `--drums synth` is now honoured — it was accepted and ignored before. See D8.
+
 ## What it does today
 
 ```bash
@@ -75,10 +96,12 @@ See `README.md` for the full flag list and the audio vocabulary.
 
 ### Deliberately parked
 
-- **`house` and `dnb` styles.** All presets now name `techno`, on the grounds
-  that the three were indistinguishable by ear. Both still render. **`dnb` has an
-  unfixed bug**: its rest measures louder than its work (0.241 vs 0.19) — the same
-  inversion fixed for techno in `2a47b92`. It is dead code until revived.
+- **`house` and `dnb` styles in presets.** All presets still name `techno`. The
+  original reason — the three were indistinguishable by ear — no longer holds (see
+  D6), so changing a preset's `style` is now a real choice rather than a no-op, but
+  they remain unpreset for now. **`dnb` has an unfixed level bug**: its rest
+  measures louder than its work (0.241 vs 0.19), the same inversion fixed for techno
+  in `2a47b92`. Check it with `spike/p4-levels.mjs` before trusting it.
 - **`spike/p3-verify.mjs` gives a false negative** on any music render: it
   reports 0 onsets because its threshold assumes a bells-only signal.
   `spike/p4-align.mjs` supersedes it for music.
@@ -143,7 +166,7 @@ Full list in `AGENTS.md`. These are the ones that cost the most time:
 ## Reproducing a check
 
 ```bash
-npm test                                  # 347 passing
+npm test                                  # 358 passing
 node bin/itm.mjs preflight
 node spike/p4-levels.mjs 2 45 15 techno --bars   # per-bar level by section
 node spike/p4-grid.mjs                    # any sequence off the beat grid

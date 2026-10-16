@@ -1,4 +1,13 @@
-import { bassline, chordNotes, KICK_4, HATS_OFFBEAT, HATS_8TH, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, KICK_4, HATS_OFFBEAT, HATS_8TH, MINOR, db } from './common.mjs';
+
+/**
+ * Techno's musical identity: A minor (A = semitone 9), straight minor, chord on
+ * the tonic. The other two genres sit in different keys; see house.mjs and
+ * dnb.mjs. Keep these in sync with the `key`/`scale`/`chordDegree` fields below.
+ */
+const KEY = 9; // a
+const SCALE = MINOR;
+const CHORD_DEGREE = 0;
 
 /**
  * Techno.
@@ -25,6 +34,9 @@ export const techno = {
   name: 'techno',
   targetBpm: 128,
   bpmRange: [118, 142],
+  key: KEY,
+  scale: SCALE,
+  chordDegree: CHORD_DEGREE,
 
   /**
    * @param {string} kind one of SECTION_KINDS
@@ -68,7 +80,7 @@ if (kind === 'build') {
           `s("hh ~ hh ~ hh ~ hh ~").gain(${db(-9 + ramp * 5)}).lpf(${1800 + ramp * 900})`,
           isLast ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-5)})` : '',
         ].filter(Boolean),
-        bass: [`note("c2").s("sawtooth").decay(0.5).lpf(500).gain(${db(-15 + ramp * 4)})`],
+        bass: [`note("${degreeToNote(0, 2, SCALE, KEY)}").s("sawtooth").decay(0.5).lpf(500).gain(${db(-15 + ramp * 4)})`],
         chords: [`noise().lpf(${900 + ramp * 2600}).gain(${db(-9 + ramp * 12)}).decay(0.2)`],
       };
     }
@@ -77,15 +89,15 @@ if (kind === 'build') {
       // Kick out, hats continue. Audible rest without silence.
       return {
         drums: [`s("hh ~ hh ~ hh ~ hh ~").gain(${db(-8)})`],
-        bass: [`note("c1").s("sine").decay(0.8).gain(${db(-20)})`],
+        bass: [`note("${degreeToNote(0, 1, SCALE, KEY)}").s("sine").decay(0.8).gain(${db(-20)})`],
         chords: [],
       };
     }
 
     // work and drop
     const first = kind === 'drop';
-    const bass = bassline(BASSLINES[degree % BASSLINES.length], { octave: 2 });
-    const stab = chordNotes(0, 4);
+    const bass = bassline(BASSLINES[degree % BASSLINES.length], { octave: 2, scale: SCALE, root: KEY });
+    const stab = chordNotes(CHORD_DEGREE, 4, SCALE, KEY);
     return {
       drums: [
 `s("bd bd bd bd").gain(${first ? 1 : 0.95})`,

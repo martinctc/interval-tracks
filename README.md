@@ -90,8 +90,10 @@ must stay that way.
 | `long-90-60` | 6 × 90 s / 60 s |
 | `bells-only-45-15` | 8 × 45 s / 15 s, no music |
 
-All of them name `techno` for now. House and dnb still render, but the three were
-indistinguishable by ear, and one style is the only one that can be judged.
+All of them name `techno` for now, but `-s/--style` switches between three
+genres that are now genuinely distinct tunes: each has its own key, mode and
+chord — `techno` A minor, `house` D dorian, `dnb` F minor — on top of different
+drums and tempo. See **Styles and drums** under render flags.
 
 Presets describe uniform intervals only. A real Tabata's 20/10 then 40/20 halves
 are not expressible in the current model.
@@ -160,6 +162,21 @@ Mix: `-o/--out`, `--format`, `--target-lufs`, `--duck-db`.
 Output: `--dry-run`, `--json`, `--force`, `--keep-intermediates`.
 
 `itm render --help` lists them all with defaults.
+
+### Styles and drums
+
+`-s/--style` selects one of three genres. They are separate tunes, not one bed
+with different drums: each sets its own key, mode and chord in
+`src/music/styles/<name>.mjs` (techno A minor, house D dorian, dnb F minor), plus
+its own tempo and drum pattern. Until those fields existed all three were
+hard-wired to A minor, so they rotated the same three bass pitches and the same
+chord stab and were confusable by ear.
+
+`--drums dirt` (the default) fetches the 426 KB dirt-samples pack once, on the
+first music render, then serves it locally — after that a render is offline. If
+the pack is absent and cannot be fetched, the missing voices fall back to the
+synthesized pack and the render warns, rather than playing no drums at all.
+`--drums synth` skips the network entirely.
 
 ## What the tool will not do
 

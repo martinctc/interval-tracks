@@ -270,7 +270,7 @@ async function renderAudio({ spec, timeline, selection, presetName, opts, warmHi
   const { paths } = await import('../../util/paths.mjs');
   const { MusicRenderer } = await import('../../music/render.mjs');
   const { generateMusic } = await import('../../music/generate.mjs');
-  const { dirtSampleMap } = await import('../../audio/dirt.mjs');
+  const { resolveDrumSamples } = await import('../../audio/dirt.mjs');
 
   if (spec.mix.format !== 'wav' && !ffmpegAvailable()) {
     throw new Error('ffmpeg is not available, so MP3 cannot be encoded. Run: npm install');
@@ -302,15 +302,27 @@ async function renderAudio({ spec, timeline, selection, presetName, opts, warmHi
 
   let music = null;
   if (wantsMusic) {
-    const renderer = await new MusicRenderer().start();
+    // Resolve the drums before starting the renderer: the directory that is
+    // served and the samples({...}) map have to come from one resolution, or
+    // they drift. This is also the silent-drums fix - the render used to build
+    // its sample map with the network disabled and no fallback, so on a machine
+    // where the wait was never done it emitted samples({}) and Strudel played no
+    // drums at all, leaving only the (genre-identical) melodic layer.
+    const drums = await resolveDrumSamples({ source: spec.drums, allowNetwork: spec.drums !== 'synth' });
+    if (drums.fellBack.length) {
+      log.warn(`  drum pack missing ${drums.fellBack.join(', ')}; those voices use the synthesized fallback.`);
+      log.warn('  Use --drums synth to choose that deliberately, or fetch the pack by rendering with network access.');
+    }
+
+    const renderer = await new MusicRenderer({ publicDir: drums.dir }).start();
     try {
-      const samples = await dirtSampleMap();
+      const samples = drums.map;
       // A score file overrides the style per section kind. Sections it omits keep
       // the style default, so a file can carry only the part being changed.
       const scoreFile = opts.score;
       const sources = scoreFile ? parseScore(await readFile(scoreFile, 'utf8')) : null;
       const plan = generateMusic(timeline, { samples, seed: spec.seed, sources });
-      log.info(`  ${plan.style}: ${plan.totalBars} bars at ${plan.bpm} BPM`);
+      log.info(`  ${plan.style}: ${plan.totalBars} bars at ${plan.bpm} BPM  (drums: ${drums.source})`);
       if (sources) {
         const kinds = Object.keys(sources).sort();
         log.info(`  score: ${scoreFile} (${kinds.length} sections: ${kinds.join(', ')})`);

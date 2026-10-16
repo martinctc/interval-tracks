@@ -3,7 +3,7 @@ import { parseSpec } from '../../src/plan/schema.mjs';
 import { buildTimeline } from '../../src/plan/timeline.mjs';
 import { defaultPreset, PRESET_NAMES } from '../../src/plan/presets.mjs';
 import { generateMusic, planSections, BUILD_BARS, VARY_EVERY_BARS, getStyle } from '../../src/music/generate.mjs';
-import { gridPattern, degreeToNote, chordNotes, euclid, MINOR, db } from '../../src/music/styles/common.mjs';
+import { gridPattern, degreeToNote, chordNotes, euclid, MINOR, DORIAN, PHRYGIAN, db } from '../../src/music/styles/common.mjs';
 import { Rat } from '../../src/util/rational.mjs';
 import { wholeMultipleCount } from '../../src/util/rational.mjs';
 
@@ -30,6 +30,24 @@ describe('scale helpers', () => {
 
   it('uses a minor scale by default', () => {
     expect(MINOR).toEqual([0, 2, 3, 5, 7, 8, 10]);
+  });
+
+  it('transposes to another root', () => {
+    expect(degreeToNote(0, 2, MINOR, 2)).toBe('d2');
+    expect(degreeToNote(0, 2, MINOR, 5)).toBe('f2');
+    expect(degreeToNote(0, 2, MINOR, 7)).toBe('g2');
+  });
+
+  it('builds the same chord shape in a different key', () => {
+    expect(chordNotes(0, 4, MINOR, 9)).toEqual(['a4', 'c5', 'e5']);
+    expect(chordNotes(0, 4, MINOR, 5)).toEqual(['f4', 'gs4', 'c5']);
+  });
+
+  it('offers more than one mode', () => {
+    // Dorian raises the sixth, which is what makes house's IV stab major;
+    // Phrygian flattens the second.
+    expect(DORIAN[5]).toBe(9);
+    expect(PHRYGIAN[1]).toBe(1);
   });
 });
 
@@ -321,6 +339,49 @@ describe('getStyle', () => {
       expect(style.targetBpm, name).toBeGreaterThan(0);
       expect(style.bpmRange[0], name).toBeLessThan(style.targetBpm);
       expect(style.bpmRange[1], name).toBeGreaterThan(style.targetBpm);
+    }
+  });
+});
+
+/**
+ * Regression: each genre was hard-wired to A minor with `chordNotes(0, 4)`, so
+ * the work section rotated the same three bass pitches (a, d, f) and the same
+ * `<a4 c5 e5>` stab under every style. Only the drums and filters changed, which
+ * is why techno, house and dnb were confusable by ear. Each style now carries a
+ * key, mode and chord degree, and these guard that they stay distinct.
+ */
+describe('style identity', () => {
+  const ctx = { barIndex: 0, barInSection: 1, barsInSection: 8, degree: 0, seedIndex: 0 };
+  const names = ['techno', 'house', 'dnb'];
+  const notesOf = (source) =>
+    [...source.matchAll(/note\("([^"]*)"\)/g)]
+      .flatMap((m) => m[1].split(/\s+/))
+      .filter((t) => t && t !== '~');
+
+  it('gives every genre its own key', () => {
+    const keys = names.map((n) => getStyle(n).key);
+    for (const n of names) expect(Number.isInteger(getStyle(n).key), n).toBe(true);
+    expect(new Set(keys).size).toBe(names.length);
+  });
+
+  it('plays a different bassline in every genre', () => {
+    const bass = names.map((n) => notesOf(getStyle(n).section('work', ctx).bass.join(' ')).join(' '));
+    expect(new Set(bass).size).toBe(names.length);
+  });
+
+  it('plays a different chord stab in every genre', () => {
+    const chords = names.map((n) => notesOf(getStyle(n).section('work', ctx).chords.join(' ')).join(' '));
+    expect(new Set(chords).size).toBe(names.length);
+  });
+
+  it('writes the intro/relief/build sub in the style key, not a fixed c', () => {
+    for (const n of names) {
+      const style = getStyle(n);
+      const low = ['build', 'relief']
+        .flatMap((kind) => style.section(kind, ctx).bass)
+        .join(' ');
+      if (!low) continue;
+      expect(low, `${n} still drones on a fixed c`).not.toMatch(/note\("c\d?"\)/);
     }
   });
 });

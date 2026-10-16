@@ -1,4 +1,13 @@
-import { bassline, chordNotes, HATS_OFFBEAT, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, DORIAN, HATS_OFFBEAT, MINOR, db } from './common.mjs';
+
+/**
+ * House's musical identity: D dorian (D = semitone 2), chord on the IV (degree
+ * 3), which is the major stab over a minor tonic that makes house sound like
+ * house. Deliberately not techno's A minor - the two were the same tune before.
+ */
+const KEY = 2; // d
+const SCALE = DORIAN;
+const CHORD_DEGREE = 3; // the IV stab
 
 /**
  * House.
@@ -21,6 +30,9 @@ export const house = {
   name: 'house',
   targetBpm: 124,
   bpmRange: [116, 132],
+  key: KEY,
+  scale: SCALE,
+  chordDegree: CHORD_DEGREE,
 
   section(kind, ctx) {
     const { barInSection, barsInSection, degree } = ctx;
@@ -48,7 +60,7 @@ export const house = {
           `s("~ hh ~ hh ~ hh ~ hh").gain(${db(-11)})`,
           open ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-8)})` : '',
         ].filter(Boolean),
-        bass: [`note("c2").s("sawtooth").decay(0.4).lpf(600).gain(${db(-16)})`],
+        bass: [`note("${degreeToNote(0, 2, SCALE, KEY)}").s("sawtooth").decay(0.4).lpf(600).gain(${db(-16)})`],
         chords: open ? [`noise().lpf(900).gain(${db(-12)}).decay(0.2)`] : [],
       };
     }
@@ -63,8 +75,8 @@ export const house = {
     }
 
     const first = kind === 'drop';
-    const bass = bassline(BASSLINES[degree % BASSLINES.length], { octave: 2 });
-    const stab = chordNotes(0, 4);
+    const bass = bassline(BASSLINES[degree % BASSLINES.length], { octave: 2, scale: SCALE, root: KEY });
+    const stab = chordNotes(CHORD_DEGREE, 4, SCALE, KEY);
     return {
       drums: [
         `s("bd bd bd bd").gain(${first ? 1 : 0.94})`,

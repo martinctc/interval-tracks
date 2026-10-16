@@ -7,8 +7,21 @@
  * style is a bag of patterns and the arrangement logic exists once.
  */
 
-/** Minor scale, semitone offsets. The default key for all three genres. */
+/**
+ * Scales, as semitone offsets.
+ *
+ * Each genre uses a different scale *and* a different root - see the `key`,
+ * `scale` and `chordDegree` fields on each style. Until those existed, all three
+ * were hard-wired to A minor with a chord from `chordNotes(0, 4)`, so the "three
+ * melodic bits" (the bass pitches a, d and f) and the chord stab were identical
+ * in every genre. The drums and filters differed, but the tune did not, which is
+ * why the three were confusable by ear.
+ */
 export const MINOR = [0, 2, 3, 5, 7, 8, 10];
+/** Dorian - the mode house leans on: a major IV chord over a minor tonic. */
+export const DORIAN = [0, 2, 3, 5, 7, 9, 10];
+/** Phrygian - dark minor, for the breakbeat register. */
+export const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 
 const NOTE_NAMES = ['c', 'cs', 'd', 'ds', 'e', 'f', 'fs', 'g', 'gs', 'a', 'as', 'b'];
 
@@ -27,9 +40,19 @@ export function degreeToNote(degree, octave = 3, scale = MINOR, root = 9) {
   return `${NOTE_NAMES[((semitone % 12) + 12) % 12]}${Math.floor(semitone / 12)}`;
 }
 
-/** A chord as three note names, stacked in thirds from `degree`. */
-export function chordNotes(degree, octave = 4, scale = MINOR) {
-  return [degreeToNote(degree, octave, scale), degreeToNote(degree + 2, octave, scale), degreeToNote(degree + 4, octave, scale)];
+/**
+ * A chord as three note names, stacked in thirds from `degree`.
+ *
+ * `root` is threaded through to degreeToNote so a style can play the same chord
+ * shape in its own key. Without it the stab was forced into A minor for every
+ * genre - the reason house and dnb carried techno's `<a4 c5 e5>`.
+ */
+export function chordNotes(degree, octave = 4, scale = MINOR, root = 9) {
+  return [
+    degreeToNote(degree, octave, scale, root),
+    degreeToNote(degree + 2, octave, scale, root),
+    degreeToNote(degree + 4, octave, scale, root),
+  ];
 }
 
 /**
@@ -40,7 +63,7 @@ export function chordNotes(degree, octave = 4, scale = MINOR) {
  * source. Keeping it in JS rather than in Strudel means the generated code is
  * readable and the same notes can be previewed without rendering.
  */
-export function bassline(steps, { octave = 2, scale = MINOR, wrap = 7 } = {}) {
+export function bassline(steps, { octave = 2, scale = MINOR, root = 9, wrap = 7 } = {}) {
   const notes = steps.map((step) => {
     if (step === '~' || step === null || step === undefined) return '~';
     if (typeof step === 'string' && /^cs?\d$/.test(step)) return step;
@@ -48,7 +71,7 @@ export function bassline(steps, { octave = 2, scale = MINOR, wrap = 7 } = {}) {
     if (!Number.isFinite(degree)) return '~';
     // Keep the bassline inside a narrow range by folding degrees back down.
     const folded = ((degree % wrap) + wrap) % wrap;
-    return degreeToNote(folded, octave, scale);
+    return degreeToNote(folded, octave, scale, root);
   });
   return notes.join(' ');
 }

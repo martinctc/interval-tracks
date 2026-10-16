@@ -3,7 +3,7 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { paths } from '../util/paths.mjs';
 import { ensureDir, formatBytes } from '../util/fs.mjs';
-import { readWavFile, conform, bufferSeconds } from './dsp.mjs';
+import { readWavFile, conform, bufferSeconds, writeWavFile } from './dsp.mjs';
 import { log } from '../util/logger.mjs';
 
 /**
@@ -34,6 +34,9 @@ export const DIRT_PACK = {
   perc: '808lt/LT50.WAV',
 };
 
+/** The Strudel sound id each voice plays back as. */
+export const DIRT_IDS = { kick: 'bd', clap: 'cp', closedHat: 'hh', openHat: 'oh', rim: 'rim', perc: 'perc' };
+
 /**
  * Per-voice trim and target peak.
  *
@@ -63,6 +66,11 @@ const DIRT_PEAK = {
 
 export function dirtDir() {
   return path.join(paths.drums(), 'dirt');
+}
+
+/** Where the synthesized fallback pack is written when dirt is unavailable. */
+export function synthDir() {
+  return path.join(paths.drums(), 'synth');
 }
 
 /**
@@ -178,11 +186,75 @@ export async function loadDirtKit({ sampling_rate = 44100, channels = 2, allowNe
 /** Local sample map for Strudel: sound id -> filename, served from our cache. */
 export async function dirtSampleMap() {
   const { files } = await ensureDirtPack({ allowNetwork: false });
-  const ids = { kick: 'bd', clap: 'cp', closedHat: 'hh', openHat: 'oh', rim: 'rim', perc: 'perc' };
   const map = {};
   for (const [name, file] of Object.entries(files)) {
-    map[ids[name]] = path.basename(file);
+    map[DIRT_IDS[name]] = path.basename(file);
   }
   return map;
+}
+
+/** Write the synthesized voice to `dest` once, for the offline fallback path. */
+async function writeSynthSample(name, dest) {
+  if (existsSync(dest)) return;
+  const { renderDrum } = await import('./drums.mjs');
+  await writeWavFile(dest, renderDrum(name), { float32: false });
+}
+
+/**
+ * Resolve the drums a render will actually play, as a servable directory plus
+ * the `samples({...})` map that points at it.
+ *
+ * This exists because the render path used to call `dirtSampleMap()` with the
+ * network disabled and no fallback: on a machine where the pack had never been
+ * fetched, it returned `{}`, Strudel was told `samples({})`, and since Strudel
+ * ships no drum samples *every* `s("bd")` was silent. The music that survived
+ * was the melodic layer alone - which was identical across genres - so techno,
+ * house and dnb rendered as the same track. Nothing warned.
+ *
+ * The contract now: never return a map missing a voice. `dirt`/`auto` fetch the
+ * pack on first use if the network is allowed (426 KB, once - `preflight` and
+ * the execution plan both describe this), and any voice still absent falls back
+ * to the locally synthesized pack, which needs no network and is deterministic.
+ * `synth` skips the network entirely.
+ *
+ * @returns {Promise<{ dir: string, map: Record<string,string>, source: string, fellBack: string[] }>}
+ *   `dir` is the directory to serve as the renderer's publicDir; `map` names
+ *   files inside it.
+ */
+export async function resolveDrumSamples({ source = 'dirt', allowNetwork = true } = {}) {
+  if (source === 'synth') {
+    const dir = synthDir();
+    await ensureDir(dir);
+    const map = {};
+    for (const name of Object.keys(DIRT_PACK)) {
+      const base = `${name}.wav`;
+      await writeSynthSample(name, path.join(dir, base));
+      map[DIRT_IDS[name]] = base;
+    }
+    return { dir, map, source: 'synth', fellBack: [] };
+  }
+  if (source !== 'dirt' && source !== 'auto') {
+    throw new Error(`unknown drum source "${source}". Use dirt, synth, or auto`);
+  }
+
+  const { files } = await ensureDirtPack({ allowNetwork });
+  const dir = dirtDir();
+  await ensureDir(dir);
+  const map = {};
+  const fellBack = [];
+  for (const name of Object.keys(DIRT_PACK)) {
+    const file = files[name];
+    if (file) {
+      map[DIRT_IDS[name]] = path.basename(file);
+      continue;
+    }
+    // Missing (offline, or a partial fetch): fall back to synth in place rather
+    // than emit a pattern that plays nothing.
+    const base = `${name}.wav`;
+    await writeSynthSample(name, path.join(dir, base));
+    map[DIRT_IDS[name]] = base;
+    fellBack.push(name);
+  }
+  return { dir, map, source: 'dirt', fellBack };
 }
 

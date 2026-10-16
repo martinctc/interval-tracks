@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { DIRT_PACK, dirtPathFor, dirtDir, cachedVoices, dirtComplete } from '../../src/audio/dirt.mjs';
+import { DIRT_PACK, dirtPathFor, dirtDir, synthDir, cachedVoices, dirtComplete, resolveDrumSamples } from '../../src/audio/dirt.mjs';
 import { loadDrumKit } from '../../src/audio/drums.mjs';
 import { renderDrum, renderDrumSet } from '../../src/audio/drums.mjs';
 import { bufferSeconds, peak } from '../../src/audio/dsp.mjs';
@@ -130,5 +130,56 @@ describe('loadDrumKit', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+/**
+ * Regression: the render path resolved its samples with the network disabled and
+ * no fallback. On a machine where the pack had never been fetched it got `{}`,
+ * emitted `samples({})`, and Strudel - which ships no drum samples - played
+ * nothing. Only the melodic layer survived, which was identical in every genre.
+ */
+describe('resolveDrumSamples', () => {
+  const VOICE_IDS = ['bd', 'cp', 'hh', 'oh', 'perc', 'rim'];
+
+  it('fills a missing pack with synth rather than returning an empty map', async () => {
+    const r = await resolveDrumSamples({ source: 'auto', allowNetwork: false });
+    expect(Object.keys(r.map).sort()).toEqual([...VOICE_IDS].sort());
+    // Every name in the map must be a real file in the served directory.
+    for (const file of Object.values(r.map)) {
+      expect(existsSync(path.join(r.dir, file)), file).toBe(true);
+    }
+  });
+
+  it('never returns fewer than six voices with no cache and no network', async () => {
+    for (const source of ['dirt', 'auto']) {
+      const r = await resolveDrumSamples({ source, allowNetwork: false });
+      expect(Object.keys(r.map), source).toHaveLength(6);
+    }
+  });
+
+  it('resolves synth without any network call', async () => {
+    const originalFetch = globalThis.fetch;
+    let called = 0;
+    globalThis.fetch = (...args) => {
+      called++;
+      return originalFetch(...args);
+    };
+    try {
+      const r = await resolveDrumSamples({ source: 'synth', allowNetwork: true });
+      expect(called, 'synth must not touch the network').toBe(0);
+      expect(r.source).toBe('synth');
+      expect(r.dir).toBe(synthDir());
+      expect(Object.keys(r.map).sort()).toEqual([...VOICE_IDS].sort());
+      for (const file of Object.values(r.map)) {
+        expect(existsSync(path.join(r.dir, file)), file).toBe(true);
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('rejects an unknown source', async () => {
+    await expect(resolveDrumSamples({ source: 'nonsense' })).rejects.toThrow(/unknown drum source/);
   });
 });

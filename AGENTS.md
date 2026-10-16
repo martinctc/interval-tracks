@@ -32,7 +32,7 @@ is outstanding and what is deliberately parked.
 Working commands:
 
 ```bash
-npm test                 # 347 passing
+npm test                 # 358 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
 node bin/itm.mjs render --preset classic-hiit-45-15       # 12 min track in ~55 s
@@ -192,6 +192,16 @@ All measured, not assumed. Details in `docs/p0-findings.md`.
 - Strudel has **no built-in drum samples**. `bd`/`sd`/`hh` are not in the sound
   map; drum audio must be synthesized (D8) and served from a local path via
   `samples({ bd: 'kick.wav' }, baseUrl)`.
+- **Never hand the renderer an empty sample map.** `dirtSampleMap()` runs with the
+  network off and no fallback: with an uncached pack it returns `{}`, and because
+  Strudel ships no drum samples that plays **no drums at all**, silently. Use
+  `resolveDrumSamples()`, which fetches the pack once and falls back per voice to
+  the synthesized pack. A render that loses the drum bed leaves only the melodic
+  layer, which is where the "every genre sounds the same" bug came from.
+- **The three styles must not share a key.** `chordNotes()`/`bassline()` default to
+  A minor (`root = 9`), so a style that forgets its `key`/`scale` silently plays
+  techno's pitches and chord. Each style sets `key`/`scale`/`chordDegree`; the
+  `style identity` tests guard that they stay distinct.
 - **Kokoro emits 24 kHz mono 32-bit float**, not 44.1 kHz. Resampling is
   mandatory. Strudel's renderer emits 44.1 kHz 16-bit int.
 - **Do not use `kokoro-js`'s `list_voices()`** — it console.tables and returns

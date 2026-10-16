@@ -1,4 +1,13 @@
-import { bassline, chordNotes, euclid, KICK_HALF, SNARE, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, euclid, KICK_HALF, SNARE, MINOR, db } from './common.mjs';
+
+/**
+ * Drum and bass's musical identity: F minor (F = semitone 5), tonic chord. A
+ * different key from techno's A minor and house's D dorian, so the sub, the
+ * reese-flavoured bassline and the stab are all in their own register.
+ */
+const KEY = 5; // f
+const SCALE = MINOR;
+const CHORD_DEGREE = 0;
 
 /**
  * Drum and bass.
@@ -27,6 +36,9 @@ export const dnb = {
   name: 'dnb',
   targetBpm: 174,
   bpmRange: [165, 182],
+  key: KEY,
+  scale: SCALE,
+  chordDegree: CHORD_DEGREE,
 
   section(kind, ctx) {
     const { barInSection, barsInSection, degree, seedIndex } = ctx;
@@ -48,7 +60,7 @@ export const dnb = {
           `s("${snaresAsSound(snares)}").gain(${db(-8)})`,
           barInSection >= barsInSection - 2 ? `s("~ ~ ~ ~ ~ ~ ~ oh").gain(${db(-9)})` : '',
         ].filter(Boolean),
-        bass: [`note("c1").s("sawtooth").decay(0.6).lpf(420).gain(${db(-17)})`],
+        bass: [`note("${degreeToNote(0, 1, SCALE, KEY)}").s("sawtooth").decay(0.6).lpf(420).gain(${db(-17)})`],
         chords: [],
       };
     }
@@ -57,14 +69,14 @@ export const dnb = {
       // Breakbeat drops away but the hats keep the tempo.
       return {
         drums: [`s("hh hh hh hh hh hh hh hh").gain(${db(-7)})`, `s("${snaresAsSound(SNARE)}").gain(${db(-6)})`],
-        bass: [`note("c1").s("sine").decay(0.7).gain(${db(-18)})`],
+        bass: [`note("${degreeToNote(0, 1, SCALE, KEY)}").s("sine").decay(0.7).gain(${db(-18)})`],
         chords: [],
       };
     }
 
     const first = kind === 'drop';
-    const bass = bassline(BASSLINES[degree % BASSLINES.length], { octave: 2 });
-    const stab = chordNotes(0, 4);
+    const bass = bassline(BASSLINES[degree % BASSLINES.length], { octave: 2, scale: SCALE, root: KEY });
+    const stab = chordNotes(CHORD_DEGREE, 4, SCALE, KEY);
     // A rotating ghost-snare placement keeps successive bars from sounding identical.
     const ghosts = euclid(2 + (seedIndex % 3), 8, (seedIndex * 3) % 8);
     return {
