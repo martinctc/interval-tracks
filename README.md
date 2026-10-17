@@ -304,11 +304,19 @@ npm approve-scripts esbuild
 ```
 
 **A render says spoken clips are missing and left silent**
+
+Copy the `itm voices warm …` line the render prints — it carries every flag that
+changes which phrases get drawn, and a warm command missing one of them fetches a
+different set:
+
 ```bash
-itm voices warm --preset <the-preset-you-used>
+itm voices warm --preset classic-hiit-45-15 --style house --seed 7
 ```
+
 A render never synthesises speech — it only mixes. That is deliberate: rendering
-must not hit the network or take a model dependency.
+must not hit the network or take a model dependency. `--style` is part of that set
+because a genre's tempo range can snap the timeline differently, which moves the
+rests and so changes which of them qualify for a line.
 
 **`ffmpeg is not available`**
 ```bash

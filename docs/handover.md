@@ -3,10 +3,10 @@
 Where this is, what is outstanding, and what is deliberately not done. Written to
 be picked up cold — no need to read the git history first.
 
-**Last updated:** publishing (phase A) implemented — `itm publish` renders the
-catalogue and assembles the `interval-tracks` static site from a `tracks.json`
-manifest; and the parked `dnb` level inversion was re-measured per bar and **did
-not reproduce**. 387 tests passing.
+**Last updated:** publishing (phase A) run end to end — the full 12-track
+catalogue is rendered, browser-verified at scale and idempotent, and running it for
+real exposed **two dropped-flag bugs that had 9 of the 12 tracks shipping silent
+spoken lines** (`0ef196a`). 395 tests passing.
 
 ---
 
@@ -17,7 +17,7 @@ not reproduce**. 387 tests passing.
 | P0 scaffolding, P1 plan/timeline, P2 content/TTS, P3 bells/mix | complete |
 | P4 Strudel music | complete and verified |
 | P5 polish | README done; preset JSON files not started |
-| P6 publishing (phase A) | `itm publish` + `tracks.json` + `site/` complete and browser-verified; the full curated render is a manual step |
+| P6 publishing (phase A) | complete: full 12-track render done, browser-verified at scale, idempotent |
 
 The prototype's definition of done is met: bells mark every work start, work end
 and interval midpoint, and the boundaries coincide with bar lines — a kick lands
@@ -106,11 +106,13 @@ Publishing (phase A) is done. `itm publish` renders preset × genre pairs from
 `src/publish/catalogue.mjs` through the **same** `renderAudio` path `render` uses,
 copies `site/` into `dist/`, and writes `dist/tracks.json` — the single contract
 the site reads. The site is vanilla HTML/CSS/JS: a card grid, filters, and a
-mini player whose WORK/REST readout is driven by the manifest's `segments`. It was
-verified in a real browser (2 cards, playback advancing, live phase readout, no
-console errors). Re-publishing is idempotent (existing MP3s are reused; with
-`--no-timestamp` the manifest is byte-identical). The full contract, plus the
-resolution of the two open questions (V1 Release strategy, V3 dnb gate), is in
+mini player whose WORK/REST readout is driven by the manifest's `segments`. The
+**full 12-track catalogue has now been rendered end to end** (108.9 MB, ~24 min)
+and verified in a real browser at full scale: 12 cards, playback advancing, live
+phase readout, no console errors. Re-publishing is idempotent (12/12 reused, 0
+re-rendered, `tracks.json` byte-identical with `--no-timestamp`). The full
+contract, plus the resolution of the two open questions (V1 Release strategy, V3
+dnb gate), is in
 `docs/publish-scope.md`.
 
 ---
@@ -171,17 +173,37 @@ merely "a bit off" rather than broken.
 | `2a47b92` | The slice index was used as a bar index, so every slice replayed bars it had already played. |
 | `f64bd82` | Sections were emitted as whole runs of differing length into one `stack()`, which misaligned them. |
 | `a9095a0` | Hats and claps were 7 steps to the bar (0.571 beats), and the chord stab was a triplet. "Felt like experimental off-beat techno" — literally. |
+| `0ef196a` | `voices warm --preset X --seed N` dropped the seed, so it warmed a *different* clip set than the render drew and reported a full cache. 9 of 12 published tracks had silent spoken lines. |
 
-Two more that were self-inflicted, both worth remembering:
+The `0ef196a` row is the same shape as the rest, and it is the one that makes the
+rest of the list worth reading: a flag was accepted, then dropped, so the tool
+printed **"warm these first: \<a command that could not have worked\>"** and then
+produced audio with holes in it. It survived the 2-card smoke publish because the
+2 tracks it covered happened to have every clip already cached. Nothing about the
+audio looked wrong — silence where a line should be reads as a musical gap — so the
+only way to see it was to run the thing at full size and read the warnings, which
+were scrolling past in a 24-minute log.
+
+Two more that were self-inflicted, all three worth remembering:
 
 - `a2d914c` shipped a regression: `warmCommandFor(command, …)` was called inside
   a function that never had `command` in scope. **It survived because the
   verification path warmed the cache first**, so the broken branch never ran, and
   the tests covered the helper in isolation rather than the wiring that calls it.
-  Testing a function is not the same as testing that it is called correctly.
+  Testing a function is not the same as testing that it is called correctly. The
+  same seam reopened in `0ef196a`, which is the argument for the
+  `tests/publish/warm-contract.test.mjs` guard.
 - Twice in one session a PowerShell replacement silently failed on backticks, and
   I believed the edit had landed. **Use the `write`/`edit` tools for source, not
   `Set-Content` string replacement.** `node --check` after every edit.
+- `Set-Content -Encoding UTF8` on a UTF-8 file added a BOM *and* mangled every em
+  dash in it, touching 110 lines of two docs to change three numbers. Reverted with
+  `git checkout`, redone with the edit tool. In this shell `Get-FileHash` does not
+  exist either — hash with `node -e`.
+
+**Do not trust a passing smoke run as evidence about a batch.** The 2-card publish
+passed, in a real browser, with no console errors, and 9 of the 12 real tracks were
+wrong.
 
 ## Traps worth not re-learning
 
@@ -215,7 +237,7 @@ Full list in `AGENTS.md`. These are the ones that cost the most time:
 ## Reproducing a check
 
 ```bash
-npm test                                  # 387 passing
+npm test                                  # 395 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs publish --dry-run                # the site catalogue, no render
 node spike/p6-site.mjs dist                        # the published site, in a real browser

@@ -6,9 +6,12 @@ site, taps a track, and starts their workout. This is the *publishing target*, n
 a rewrite of the engine — the CLI renders as it does today, and the site consumes
 its output.
 
-**Status:** phase A implemented. `itm publish`, `tracks.json` and the `site/` grid
-+ player exist and were verified in a real browser; the full curated render is a
-manual step. This document remains the contract.
+**Status:** phase A implemented **and run end to end**. `itm publish`,
+`tracks.json` and the `site/` grid + player exist; the full 12-track catalogue has
+been rendered (108.9 MB, ~24 min) and verified in a real browser at full scale —
+12 cards, playback advancing, live phase readout, no console errors. A second run
+reused all 12 and left `tracks.json` byte-identical. This document remains the
+contract.
 
 ## 1. Decisions locked
 
