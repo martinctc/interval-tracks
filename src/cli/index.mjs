@@ -5,6 +5,7 @@ import { listPresets, PRESET_NAMES } from '../plan/presets.mjs';
 import { registerVoicesCommand } from './commands/voices.mjs';
 import { registerScoreCommand } from './commands/score.mjs';
 import { registerAuditionCommand } from './commands/audition.mjs';
+import { registerPublishCommand } from './commands/publish.mjs';
 import { STYLE_NAMES } from '../plan/styles.mjs';
 import { log } from '../util/logger.mjs';
 
@@ -85,6 +86,7 @@ export function buildProgram() {
   registerAuditionCommand(program);
   registerVoicesCommand(program);
   registerScoreCommand(program);
+  registerPublishCommand(program);
   program.addCommand(renderCommand);
   return program;
 }

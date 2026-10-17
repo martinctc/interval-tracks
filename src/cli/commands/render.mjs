@@ -262,8 +262,12 @@ function formatIssues(error) {
 
 /**
  * Render the audio, including the music bed once the engine exists.
+ *
+ * Exported so `itm publish` runs the *same* pipeline as `itm render` rather than
+ * a parallel copy: the music bed, the voice-only duck and the loudness encode are
+ * exactly the invariants a second implementation would drift on.
  */
-async function renderAudio({ spec, timeline, selection, presetName, opts, warmHint }) {
+export async function renderAudio({ spec, timeline, selection, presetName, opts, warmHint }) {
   const { mixTrack } = await import('../../audio/mix.mjs');
   const { ffmpegAvailable } = await import('../../audio/ffmpeg.mjs');
   const { ensureDir } = await import('../../util/fs.mjs');

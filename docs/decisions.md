@@ -244,6 +244,14 @@ Scripts only. The interface is `itm <subcommand> --flags`, and every flag is
 documented in `README.md` with a worked example. `README.md` is written at P4 and
 is a deliverable, not an afterthought.
 
+**Amendment (publishing scope).** D9 governs *this* repo's product surface: the
+engine stays CLI + docs, with no web UI. It does not forbid shipping the
+*rendered output* through a site. `interval-tracks` is a separate static publish
+target that consumes the engine's output (`itm publish` → `tracks.json` + audio);
+it adds no UI to the generator and changes no invariant. See
+`docs/publish-scope.md`. A live in-browser generator would cross this line and is
+out of scope.
+
 ---
 
 ## Open questions

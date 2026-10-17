@@ -1,0 +1,273 @@
+# Publish scope — the `interval-tracks` site
+
+A static web app that publishes rendered tracks from this generator: a card grid
+with filters and a browser mini player, aimed at someone in a gym who opens the
+site, taps a track, and starts their workout. This is the *publishing target*, not
+a rewrite of the engine — the CLI renders as it does today, and the site consumes
+its output.
+
+**Status:** phase A implemented. `itm publish`, `tracks.json` and the `site/` grid
++ player exist and were verified in a real browser; the full curated render is a
+manual step. This document remains the contract.
+
+## 1. Decisions locked
+
+| Decision | Choice |
+| --- | --- |
+| Name | **Interval Tracks** (repo `interval-tracks`, URL `martinctc.github.io/interval-tracks/`) |
+| Hosting | GitHub Pages, static (HTML/CSS/JS + `tracks.json`) |
+| Audio | GitHub **Release assets**, referenced by URL; the site repo carries no audio |
+| Web encode | MP3 **128 kbps** CBR (`--bitrate` to raise); "about as good as Spotify" |
+| Site source | lives in **this** repo under `site/`; `itm publish` assembles `dist/` |
+| Site stack | vanilla HTML/CSS/JS, no framework, no build (matches the repo ethos) |
+| Licensing | not gated. The tracks and the tool are open; Strudel is AGPL-3.0-or-later and the drum packs are mixed-provenance, accepted as-is for a non-commercial open project |
+
+The name is deliberately genre-neutral. The catalogue is five genres and D2 keeps
+the product workout-agnostic, so `interval-techno-tracks` would have been both
+narrow and wrong the moment a house track landed on the page.
+
+## 2. Why this direction, not a browser generator
+
+The two directions differ by an order of magnitude in risk:
+
+- **This one is a publish target.** The CLI already produces the artefact (an
+  MP3) and has all the metadata in memory. Publishing reuses the pipeline as-is.
+- **An in-browser generator is a port of the pipeline.** `plan/` and the offline
+  render are already browser-friendly (the harness *is* Chromium
+  `OfflineAudioContext`), but TTS (88 MB Kokoro weights, in-process) and
+  mixing/loudness/MP3 (`ffmpeg-static`) are not. It becomes either a server render
+  farm or a WASM rewrite, and every internal invariant (D2 guard, bar-snap,
+  ducking, voice cache) turns into a user-facing failure mode.
+
+A live Strudel *playground* — edit the score, hear it in the browser, no TTS or
+mix — is the tractable version of that idea and is parked as phase C (section 9).
+
+## 3. Topology
+
+```
+interval-track-maker            this repo — engine + `site/` source + `itm publish`
+  site/                         static site source (HTML/CSS/JS), versioned with the code
+  dist/                         (generated) site files + tracks.json + audio/*.mp3
+
+martinctc/interval-tracks       the Pages repo — built site only
+  index.html, app.js, styles.css, tracks.json
+  (no audio)
+
+GitHub Release  tag: tracks-<date>
+  classic-hiit-45-15--techno.mp3, ...
+```
+
+The Pages repo never holds audio. `itm publish --assets releases` writes the MP3s
+to `dist/audio/` for upload and emits `tracks.json` with the **Release asset URLs**,
+so deploying the site is just pushing the small static files.
+
+## 4. The contract: `tracks.json`
+
+The single interface between the engine and the site. Filters and the live phase
+readout both derive from it.
+
+### Schema
+
+```jsonc
+{
+  "schema": 1,
+  "generatedAt": "2026-10-17T09:00:00.000Z",
+  "app": { "name": "Interval Tracks", "repo": "martinctc/interval-tracks", "version": "0.1.0" },
+  "tracks": [
+    {
+      "slug": "classic-hiit-45-15--techno",          // stable id + audio filename
+      "title": "Classic HIIT 45/15 — Techno",         // human, from structure + genre
+      "structure": {
+        "label": "12 × 45s / 15s",                    // shown on the card
+        "kind": "hiit",                               // hiit|tabata|emom|sprint|long|bells
+        "workSec": 45, "restSec": 15, "reps": 12,
+        "continuous": false                           // restSec === 0 (EMOM-style)
+      },
+      "durationSec": 730.9,
+      "style": "techno", "styleLabel": "Techno",
+      "bpm": 128, "snapped": true, "key": "A minor",
+      "music": "dirt",                                // drum source actually used
+      "seed": 1,
+      "label": "steady",                              // the intro --label (structure only, per D2)
+      "audio": {
+        "url": "https://github.com/…/releases/download/tracks-2026-10/classic-hiit-45-15--techno.mp3",
+        "bytes": 11200000, "bitrate": 128, "mime": "audio/mpeg",
+        "sha256": "…"
+      },
+      "segments": [ { "kind": "work", "startSec": 5.45, "endSec": 50.45, "rep": 1 }, … ],
+      "cues":     [ { "kind": "workStart", "atSec": 5.45, "rep": 1 }, … ],
+      "accent": "#4cc9f0"
+    }
+  ]
+}
+```
+
+### Notes
+
+- **`segments` is the important one.** It is already computed (`buildTimeline`)
+  and is what the player uses to show "WORK · 0:23 left" from `currentTime`. It is
+  inlined so the phase readout needs no per-track fetch. A 12-minute track is ~26
+  segments and ~42 cues — a few KB, well within reason. If the index ever gets
+  large, `cues` can move to `cues/<slug>.json`; `segments` stays inline.
+- **`structure.kind`/`continuous`** are the filter inputs. They are derived from
+  the spec (`reps`, `work`, `rest`) plus a per-entry `structure` label, not
+  guessed at render time.
+- **`key` is derived, not stored.** The style modules carry `key` (a semitone)
+  and `scale` (offsets) for the *generator*; the manifest turns those into a
+  display label ("A minor", "D dorian") for the card. `bpm`/`snapped` come from
+  the resolved `tempo`.
+- **`sha256`** gives the site a cache-busting key and lets `itm publish` skip work.
+- **Never a body part, movement, or discipline anywhere in this file** (D2). The
+  only free text is `label`, which names structure.
+
+## 5. `itm publish`
+
+Renders the catalogue and assembles `dist/`. It does not reimplement rendering; it
+calls the same `renderAudio` path and adds the manifest.
+
+```
+itm publish [options]
+
+  -o, --out <dir>      output directory                         (default dist/)
+  --catalog <file>     JSON list of entries; default the built-in curated set
+  --matrix             ignore --catalog; render presets × styles for the MVP set
+  --seed <n>           seed for every track                     (default 1)
+  --bitrate <kbps>     web MP3 bitrate                          (default 128)
+  --assets <mode>      releases | local                         (default local)
+  --base-url <url>     Release asset base URL for --assets releases
+  --dry-run            print the catalogue + expected durations, render nothing
+  --force              re-render even when the output hash matches
+  --json               write tracks.json to stdout instead of the file
+```
+
+**Behaviour**
+
+1. Resolve each catalog entry to a spec, build the timeline, and compute a
+   content key over `{preset, style, seed, label, bitrate}` (determinism is a
+   repo invariant, so this key is exact).
+2. Render the **WAV master** for the entry (`--format wav`), keeping it as an
+   intermediate. The web MP3 is encoded **from the master**, never transcoded from
+   the 192 kbps render — transcoding would throw quality away for nothing.
+3. Encode `dist/audio/<slug>.mp3` at `--bitrate`. Skip the whole render when the
+   file exists and its hash matches, unless `--force`.
+4. Emit `dist/tracks.json`. With `--assets releases`, `audio.url` is
+   `--base-url + <slug>.mp3`; the MP3s still land in `dist/audio/` for uploading.
+5. `--dry-run` prints the catalogue (slug, structure, duration, style) and exits
+   before any render — the debugging surface, as `render --dry-run` is today.
+
+**Output layout**
+
+```
+dist/
+  index.html app.js styles.css      copied from site/
+  tracks.json
+  audio/<slug>.mp3                  releases mode: for upload, not committed to Pages
+```
+
+**Determinism & the voice cache.** A publish never synthesises speech — the same
+rule as `render`. If a clip is missing it warns with the `voices warm` command, as
+`render` does. Re-publishing the same catalogue at the same seed is a no-op.
+
+## 6. The site
+
+Static, vanilla, mobile-first. The gym device is a phone.
+
+```
+site/
+  index.html      single page: filters, card grid, mini player
+  app.js          fetch tracks.json; filter/sort; player + phase logic
+  styles.css
+```
+
+**Cards** — responsive grid. Each card: title, genre chip, `structure.label`
+("12 × 45s / 15s"), duration, BPM, and a one-tap play button. An accent colour
+(from `accent`, defaulting per style) keeps scanning fast.
+
+**Filters** — all over `tracks.json`, no backend:
+- duration bucket — under 10 / 10–20 / 20–30 / 30+ minutes
+- genre — from `style`
+- interval type — from `structure.kind` and the work/rest pair (45/15, 20/10,
+  30/15, 90/60, EMOM/continuous, bells-only)
+- music vs bells-only
+- sort by duration or BPM
+
+**Mini player** — a sticky bottom bar: play/pause, seek, ±15 s, prev/next, title.
+Built on a plain `<audio>` element; Release assets support range requests, so
+seeking and streaming work without downloading the whole file.
+
+**Live phase readout — the reason to use this instead of a music app.** From
+`segments` + `audio.currentTime` it shows the current phase and the countdown to
+the next boundary: `WORK · 0:23` / `REST · 0:08`, plus "Round 7 of 12". This is
+the product, not a nicety.
+
+**Gym features**
+- **Media Session API** — lock-screen and earbud controls with title/artwork.
+- **Screen Wake Lock** — the display stays on for the session.
+- Last-played remembered in `localStorage`; the tracks carry their own lead-in, so
+  tapping play is enough to start.
+- Large touch targets; keyboard-operable; respects `prefers-reduced-motion`.
+
+## 7. Content plan and gates
+
+The MVP catalogue is 12 tracks at a fixed seed (`src/publish/catalogue.mjs` is the
+authority; the table is its shape):
+
+| | techno | house | dnb | house-chill | dark-dubstep-dnb |
+| --- | --- | --- | --- | --- | --- |
+| `classic-hiit-45-15` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `tabata-20-10` | ✓ | ✓ | | | |
+| `emom-10-0` | ✓ | | | | ✓ |
+| `sprint-30-15` | | | ✓ | | |
+| `long-90-60` | ✓ | | | | |
+| `bells-only-45-15` | ✓ (bells-only) | | | | |
+
+There is no `pyramid` or non-uniform preset yet — the model is uniform intervals
+only, and this catalogue does not change that.
+
+**The `dnb` gate is lifted.** The parked bug where `dnb`'s rest measured louder
+than its work (0.241 vs 0.19) did not reproduce when re-measured per bar: work is
+≈ 0.140 RMS, relief ≈ 0.087, across 45/15, 20/10 and 90/60. The figure dated from
+the handover's first draft, before per-bar measurement replaced the per-slice
+reading that averaged a loud bar into a quiet one. `dnb` is in the catalogue.
+
+## 8. Deployment
+
+- **Rendering stays out of CI.** It needs Playwright Chromium + ffmpeg + the
+  88 MB TTS weights, and a full range × styles is slow. `itm publish` is a
+  local/manual step; artefacts are uploaded once.
+- **CI only deploys static files.** A workflow in `interval-tracks` runs
+  `actions/upload-pages-artifact` + `deploy-pages` on push to `main`.
+- **Flow:** run `itm publish --assets releases --base-url <release-url>` →
+  upload `dist/audio/*.mp3` to a Release tag `tracks-<date>` → copy
+  `index.html`, `app.js`, `styles.css`, `tracks.json` into `interval-tracks` →
+  push (Pages deploys).
+
+## 9. Phasing
+
+- **A — MVP.** *Done.* `itm publish` + `tracks.json`; the 12-track catalogue; card
+  grid, filters, mini player, phase readout, Media Session, wake lock. Verified in
+  a real browser. Not yet deployed to Pages.
+- **B — Polish.** Full preset × style matrix (`--matrix` exists; the curated
+  default does not use it); PWA install + offline cache of the last track;
+  URL-encoded filter state (shareable views); per-track cue visualisation.
+- **C — Parked.** The live Strudel playground: edit `itm score` text, hear it in
+  the browser via `@strudel/web` (no TTS, no mix), with "render to MP3" as a
+  server queue that shells out to this CLI.
+
+## 10. Open questions
+
+| # | Question | Status |
+| --- | --- | --- |
+| V1 | One Release per publish, or one rolling `tracks-latest`? | **Resolved: immutable per-publish tags.** `--assets releases` defaults to `tracks-<YYYYMMDD>`, so every asset URL is stable and cacheable forever. `--tag`/`--base-url` override. |
+| V2 | Inline `cues` in the index, or a per-track file? | Inlined for now (a 12-min track is ~40 cues). Revisit if the matrix catalogue lands. |
+| V3 | Fix `dnb` levels, or publish `dark-dubstep-dnb`? | **Resolved: no fix needed.** The inversion did not reproduce; `dnb` is published. |
+| V4 | MP3 everywhere, or AAC/`.m4a` at a lower bitrate? | Open; optional, phase B. |
+
+## 11. Non-goals
+
+- No accounts, no database, no analytics.
+- No in-browser rendering or TTS in phase A or B.
+- No non-uniform interval structures (pyramid, Tabata's 40/20 halves) — that is a
+  generator limitation, not a site one.
+- No body-part, movement, or discipline naming anywhere (D2), in the site or the
+  manifest.

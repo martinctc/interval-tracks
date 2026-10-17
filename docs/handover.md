@@ -3,7 +3,10 @@
 Where this is, what is outstanding, and what is deliberately not done. Written to
 be picked up cold — no need to read the git history first.
 
-**Last updated:** after adding extra drum banks (`TR909`) and wiring measured fx into the dark-dubstep style. 368 tests passing, 17 files.
+**Last updated:** publishing (phase A) implemented — `itm publish` renders the
+catalogue and assembles the `interval-tracks` static site from a `tracks.json`
+manifest; and the parked `dnb` level inversion was re-measured per bar and **did
+not reproduce**. 383 tests passing.
 
 ---
 
@@ -14,6 +17,7 @@ be picked up cold — no need to read the git history first.
 | P0 scaffolding, P1 plan/timeline, P2 content/TTS, P3 bells/mix | complete |
 | P4 Strudel music | complete and verified |
 | P5 polish | README done; preset JSON files not started |
+| P6 publishing (phase A) | `itm publish` + `tracks.json` + `site/` complete and browser-verified; the full curated render is a manual step |
 
 The prototype's definition of done is met: bells mark every work start, work end
 and interval midpoint, and the boundaries coincide with bar lines — a kick lands
@@ -92,9 +96,22 @@ itm score -o content/score.techno                   # dump the music as editable
 itm render --score content/score.techno             # play an edited score back
 itm audition                                          # judge cues/drums/voices by ear
 itm preflight                                         # check ffmpeg/Chromium/Kokoro
+itm publish --dry-run                                 # list the site catalogue, render nothing
+itm publish                                           # render the catalogue + assemble dist/
 ```
 
 See `README.md` for the full flag list and the audio vocabulary.
+
+Publishing (phase A) is done. `itm publish` renders preset × genre pairs from
+`src/publish/catalogue.mjs` through the **same** `renderAudio` path `render` uses,
+copies `site/` into `dist/`, and writes `dist/tracks.json` — the single contract
+the site reads. The site is vanilla HTML/CSS/JS: a card grid, filters, and a
+mini player whose WORK/REST readout is driven by the manifest's `segments`. It was
+verified in a real browser (2 cards, playback advancing, live phase readout, no
+console errors). Re-publishing is idempotent (existing MP3s are reused; with
+`--no-timestamp` the manifest is byte-identical). The full contract, plus the
+resolution of the two open questions (V1 Release strategy, V3 dnb gate), is in
+`docs/publish-scope.md`.
 
 ---
 
@@ -120,10 +137,15 @@ See `README.md` for the full flag list and the audio vocabulary.
 - **Non-techno styles in presets.** All presets still name `techno`. The
   original reason — the styles were indistinguishable by ear — no longer holds (see
   D6), so changing a preset's `style` is now a real choice rather than a no-op, but
-  they remain unpreset for now. That includes the two ported styles; neither is in
-  a preset yet. **`dnb` has an unfixed level bug**: its rest
-  measures louder than its work (0.241 vs 0.19), the same inversion fixed for techno
-  in `2a47b92`. Check it with `spike/p4-levels.mjs` before trusting it.
+  they remain unpreset for now. The genres now get exercised through the curated
+  publish catalogue instead (`src/publish/catalogue.mjs`).
+- **The `dnb` level "bug" was a stale measurement.** The parked note that dnb put
+  its rest louder than its work (0.241 vs 0.19, "check before trusting it") did not
+  reproduce: re-measured per bar, work is ≈ 0.140 RMS and relief ≈ 0.087, across
+  45/15, 20/10 and 90/60. The 0.241 figure dated from the handover's first draft,
+  before per-bar measurement replaced per-slice — and per-slice averages a loud bar
+  into a quiet one, which is exactly how the real `build` fault had hidden. `dnb`
+  is in the publish catalogue.
 - **`spike/p3-verify.mjs` gives a false negative** on any music render: it
   reports 0 onsets because its threshold assumes a bells-only signal.
   `spike/p4-align.mjs` supersedes it for music.
@@ -188,8 +210,10 @@ Full list in `AGENTS.md`. These are the ones that cost the most time:
 ## Reproducing a check
 
 ```bash
-npm test                                  # 368 passing
+npm test                                  # 383 passing
 node bin/itm.mjs preflight
+node bin/itm.mjs publish --dry-run                # the site catalogue, no render
+node spike/p6-site.mjs dist                        # the published site, in a real browser
 node spike/p4-levels.mjs 2 45 15 techno --bars   # per-bar level by section
 node spike/p4-fx.mjs                      # which superdough fx are real vs no-op
 node spike/p4-grid.mjs                    # any sequence off the beat grid

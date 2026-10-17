@@ -93,7 +93,37 @@ list into the file header. The full stack table is in `AGENTS.md`.
 | `itm audition` | short samples for judging cues, drums and voices by ear |
 | `itm voices list` | list available TTS voices |
 | `itm voices warm` | pre-synthesise phrases so renders never touch the model |
+| `itm publish` | render the catalogue to a static site (`dist/`) with a `tracks.json` manifest |
 | `itm preflight` (alias `doctor`) | check ffmpeg, Chromium, Kokoro, drums, catalogue |
+
+## Publishing a track site
+
+`itm publish` renders a catalogue of tracks and assembles a static site — a card
+grid with filters and a browser player — into `dist/`.
+
+```bash
+itm publish --dry-run              # list the catalogue, render nothing
+itm publish                        # render every track, copy site/, write tracks.json
+itm publish --matrix               # every preset × genre, not just the curated set
+itm publish --assets releases      # audio URLs point at a dated GitHub Release
+```
+
+The published set is preset × genre pairs (`src/publish/catalogue.mjs`), so the
+site's tracks are the same shapes and styles `render` produces. A publish reuses
+the **exact** `renderAudio` pipeline, so the audio on the site is the audio
+`itm render` would write — not a second implementation.
+
+Re-publishing is idempotent: a track whose MP3 already exists is reused, and
+`--no-timestamp` makes `tracks.json` byte-identical, so a re-run produces no diff.
+Open `dist/index.html` to preview locally; with `--assets releases`, upload
+`dist/audio/*.mp3` to the Release tag and the manifest URLs line up.
+
+A publish never synthesises speech, exactly like `render`: warm the cache first
+(`itm voices warm --preset <preset>`) or the intros and lines are silent.
+
+The site lives in `site/` (vanilla HTML/CSS/JS, no build) and consumes only
+`tracks.json`: every card field, the filters, and the live **WORK / REST** readout
+come from that one file. The full contract is in `docs/publish-scope.md`.
 
 ## The audio vocabulary
 
@@ -310,12 +340,15 @@ src/content/           phrase catalogue, selection
 src/tts/               text to speech
 src/audio/             DSP, bells, drum kits, mixing, ffmpeg
 src/music/             Strudel generator, styles, renderer, score
+src/publish/           the publish catalogue and the tracks.json manifest
+site/                  the static publishing site (vanilla HTML/CSS/JS)
 tests/                 vitest
 spike/                 measurement scripts behind the comments in the code
 docs/handover.md       current state and what is outstanding — start here
 docs/decisions.md      binding design decisions D1-D9
 docs/execution-plan.md phase plan
 docs/p0-findings.md    measured Strudel behaviour
+docs/publish-scope.md  the publishing site: itm publish + tracks.json
 content/score.techno   hand-editable music
 ```
 

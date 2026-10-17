@@ -426,6 +426,27 @@ bell and whose arrangement thins during every rest.
 
 ---
 
+## P6 — Publishing (phase A)
+
+The publish target: turn the engine's output into a static site. Full contract in
+`docs/publish-scope.md`.
+
+- `itm publish`: render preset × genre pairs (`src/publish/catalogue.mjs`) through
+  the **same** `renderAudio` path as `render`, copy `site/`, write `dist/tracks.json`.
+- `tracks.json` is the single contract: every card field, the filters, and the
+  live WORK/REST readout derive from it. `segments` (already computed by the
+  timeline) drive the readout, so the browser recomputes no time.
+- The site (`site/`) is vanilla HTML/CSS/JS — card grid, filters, mini player,
+  Media Session, wake lock — with no build step.
+- Idempotent re-publish; `--assets releases` points audio at immutable
+  date-stamped Release assets (V1). `dnb`'s parked level inversion was re-measured
+  per bar and did not reproduce (V3).
+
+Exit criterion: `itm publish --dry-run` lists the catalogue; a real publish yields
+a `dist/` that plays in a browser with a correct live phase readout. Met.
+
+---
+
 ## Risks
 
 | Risk | Impact | Mitigation |
