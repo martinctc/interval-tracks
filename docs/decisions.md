@@ -256,9 +256,63 @@ out of scope.
 
 ## Open questions
 
-| # | Question | Resolve by |
+| # | Question | Status |
 | --- | --- | --- |
-| Q1 | Encouragement deterministic per-rep, or shuffled per session under `--seed`? | P2 |
-| Q2 | Does the midpoint ping need its own timbre, or can it reuse the work-start bell? | P3 (ear) |
-| Q3 | Should `--label` also drive the filename, or stay purely spoken? | P4 |
-| Q4 | Loudness target: `-14 LUFS` (streaming-safe) vs punchier `-9 LUFS` (workout, gym speakers)? | P3 |
+| Q1 | Encouragement deterministic per-rep, or shuffled per session under `--seed`? | **Resolved** — see Q1 below |
+| Q2 | Does the midpoint ping need its own timbre, or can it reuse the work-start bell? | Open — needs an ear (P3) |
+| Q3 | Should `--label` also drive the filename, or stay purely spoken? | **Resolved** — see Q3 below |
+| Q4 | Loudness target: `-14 LUFS` (streaming-safe) vs punchier `-9 LUFS` (workout, gym speakers)? | Open — needs an ear (P3) |
+
+### Q1 — Placement is deterministic; wording is seeded per session
+
+**Resolved: keep the current split, and state it precisely.** A seed fixes *a
+session's* wording, not a rep's. Two halves, not one choice:
+
+- **Placement is per-rep deterministic.** Which rests carry a line is policy, not
+  randomness: `EARLY_ROUND_REPS` (2) and `everyNthRest` (3) decide it
+  (`src/content/select.mjs:349`). The same spec always speaks on the same rests, so
+  timing is predictable before you press play.
+- **Wording is drawn from one PRNG stream consumed in cue order**
+  (`src/content/select.mjs:177`), so a seed reproduces a whole session's wordings
+  exactly. Derived facts — progress and round counts — are computed, never drawn
+  (`src/content/select.mjs:152`).
+
+The per-rep-deterministic alternative was rejected on evidence rather than taste:
+`tests/content/select.test.mjs:355` asserts that selection *varies with the seed*
+as a requirement, per-rep determinism would leave `--seed` with nothing to do, and
+combined with the no-repeat rule it would collapse a 12-round workout to one or
+two distinct lines.
+
+The sharper form of the determinism invariant, which is what the code actually
+guarantees: **same seed + same spec ⇒ byte-identical output**. Anything weaker
+would have made the TTS cache useless.
+
+Known fragility, recorded rather than fixed: `publish` passes **one seed for the
+whole catalogue** (`src/cli/commands/publish.mjs:36`), so every track draws from
+the same stream. Adding a track to `src/publish/catalogue.mjs` therefore changes
+every *other* track's wording and invalidates their cached clips — which
+contradicts the "re-publishing at the same seed is a no-op" claim in
+`docs/publish-scope.md`. The fix is a per-track seed derived from
+`{seed, slug}`; it is a behaviour change to published audio, so it is not done
+unilaterally.
+
+### Q3 — `--label` is spoken only; it never names a file
+
+**Resolved: `label` stays purely spoken.** It is already the case, and three
+things pin it:
+
+- **D7 fixes the output name to `spec.name`**, not the label
+  (`src/cli/commands/render.mjs:283`).
+- **`label` is unconstrained free prose** (`z.string().min(1)`,
+  `src/plan/schema.mjs:105`) and there is no slugifier in the repo. Letting it
+  touch a path means sanitising `/`, spaces and accents — and D2 already forces
+  the label to be user-supplied workout-agnostic text, so it is exactly the field
+  most likely to contain a `/`.
+- **Publish slugs are stable asset ids** (`classic-hiit-45-15--techno`) and
+  deliberately exclude the label; the label rides along in `tracks.json` as
+  metadata (`src/publish/manifest.mjs:98`). A rename on relabel would break every
+  cached Release URL for no gain.
+
+So a label change re-renders the audio but does not rename it. The one gap worth
+noting: the site never displays `track.label` (`site/app.js` uses `styleLabel` and
+`structure.label`), so the intro says something the card does not show.

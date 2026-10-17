@@ -129,8 +129,12 @@ resolution of the two open questions (V1 Release strategy, V3 dnb gate), is in
 
 - **P5 preset JSON files.** The plan asks for `presets/*.json`; presets are still
   hardcoded in `src/plan/presets.mjs`.
-- **Q1, Q3** in `docs/decisions.md`. Both should be closable from evidence
-  already in the repo.
+- **Per-track publish seeds.** Q1 is resolved (wording is seeded per session, and
+  placement is per-rep deterministic — see `docs/decisions.md`), but resolving it
+  exposed a real fragility: `publish` gives the whole catalogue **one** seed, so
+  adding a track changes every other track's wording and busts the TTS cache,
+  contradicting `publish-scope.md`. Fix is a seed derived from `{seed, slug}`;
+  it changes published audio, so it wants a decision before it lands.
 
 ### Deliberately parked
 
