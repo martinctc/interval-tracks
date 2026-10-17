@@ -39,6 +39,31 @@ describe('warmCommandFor', () => {
     expect(warmCommandFor(renderCommand('--preset', 'tabata-20-10'))).toBe('itm voices warm --preset tabata-20-10');
   });
 
+  /**
+   * Regression: the preset used to short-circuit to `voices warm --preset <name>`
+   * and return, dropping every wording-affecting flag. `render --preset X --seed 7
+   * --label "…"` therefore advised a warm that fetched the *default* seed's clips,
+   * and the render still came up short — the recovery advice could not fix the
+   * problem it was printed for. A custom voice id is in the cache key too.
+   */
+  it('carries the wording flags alongside a preset', () => {
+    const hint = warmCommandFor(
+      renderCommand('--preset', 'classic-hiit-45-15', '--seed', '7', '--label', 'tabata session', '--voice-id', 'bm_george')
+    );
+    expect(hint).toBe(
+      'itm voices warm --preset classic-hiit-45-15 --label "tabata session" --seed 7 --voice-id bm_george'
+    );
+  });
+
+  it('does not echo preset defaults the user did not type', () => {
+    // --lead-in, --cool-down, --label, --seed and --voice-id all carry defaults on
+    // the render command, so a preset hint must stay the bare preset.
+    const hint = warmCommandFor(renderCommand('--preset', 'classic-hiit-45-15'));
+    for (const flag of ['--lead-in', '--cool-down', '--label', '--seed', '--voice-id']) {
+      expect(hint, flag).not.toContain(flag);
+    }
+  });
+
   it('echoes the ad-hoc numbers the user typed', () => {
     expect(warmCommandFor(renderCommand('-r', '3', '-w', '40', '-R', '20'))).toBe(
       'itm voices warm -r 3 -w 40 -R 20'

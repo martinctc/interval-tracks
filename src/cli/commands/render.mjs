@@ -20,10 +20,28 @@ import { parseScore } from '../../music/score.mjs';
  */
 export function warmCommandFor(command, { preset } = {}) {
   const presetName = preset ?? command.opts().preset ?? null;
-  if (presetName) return `itm voices warm --preset ${presetName}`;
   const typed = (key) => command.getOptionValueSource(key) === 'cli';
   const value = (key) => command.opts()[key];
   const parts = [];
+
+  if (presetName) {
+    parts.push('--preset', presetName);
+    // The preset used to be the whole command, which silently dropped --seed,
+    // --label, --lead-in, --cool-down, --style, --encouragement-every and
+    // --voice-id. Each of those changes the cache key or the wording, so the hint
+    // warmed a different set than the render needed — the tool's own recovery
+    // advice was wrong. Only flags the user typed are echoed, never commander's
+    // defaults.
+    if (typed('leadIn')) parts.push('--lead-in', String(value('leadIn')));
+    if (typed('coolDown')) parts.push('--cool-down', String(value('coolDown')));
+    if (typed('label')) parts.push('--label', JSON.stringify(value('label')));
+    if (typed('seed')) parts.push('--seed', String(value('seed')));
+    if (typed('style')) parts.push('--style', value('style'));
+    if (typed('encouragementEvery')) parts.push('--encouragement-every', String(value('encouragementEvery')));
+    if (typed('voiceId')) parts.push('--voice-id', value('voiceId'));
+    return ['itm', 'voices', 'warm', ...parts].join(' ');
+  }
+
   if (typed('reps')) parts.push('-r', String(value('reps')));
   if (typed('work')) parts.push('-w', String(value('work')));
   if (typed('rest')) parts.push('-R', String(value('rest')));

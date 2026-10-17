@@ -85,9 +85,12 @@ async function warm(command) {
       texts = texts.filter((t) => !/\{\w+\}/.test(t));
     }
   } else if (opts.preset || isAdHoc(command)) {
-    const spec = opts.preset
-      ? parseSpec(defaultPreset(opts.preset))
-      : parseSpec(specFromFlags(command));
+    // Every flag the user typed has to reach the spec here. It used not to: on the
+    // preset path the spec was `parseSpec(defaultPreset(opts.preset))` with no
+    // overrides, so `--preset X --seed 7` warmed the preset's *default* seed and
+    // reported a full cache while the render that followed drew seed 7's wording
+    // and left those clips silent.
+    const spec = warmSpecFor(command);
     texts = await planTexts(spec);
     label = opts.preset
       ? `preset "${opts.preset}" (${texts.length} clips)`
@@ -147,15 +150,43 @@ function isAdHoc(command) {
 }
 
 /** Build a spec from only the flags that were actually typed. */
-function specFromFlags(command) {
+/**
+ * The spec whose clips `warm` will synthesise: the preset with the user's typed
+ * flags applied, or an ad-hoc workout from the interval flags. `null` when
+ * neither was given, so the caller can fall back to `--category` or explain.
+ *
+ * Exported for tests, because the bug it guards is invisible from the CLI: the
+ * preset path once dropped every typed flag, so it warmed the preset's default
+ * seed and still reported a full cache.
+ */
+export function warmSpecFor(command) {
   const opts = command.opts();
-  const spec = {};
+  if (!opts.preset && !isAdHoc(command)) return null;
+  return parseSpec(applyTyped(command, opts.preset ? defaultPreset(opts.preset) : {}));
+}
+
+/**
+ * Merge the flags the user actually typed onto a base spec.
+ *
+ * Commander gives every option a default, so "the user asked for seed 7" has to be
+ * distinguished from "the default happened to be 1" -- hence
+ * getOptionValueSource. Only the wording-affecting flags are listed: the ones that
+ * change which phrases get drawn, plus the label, which is spoken.
+ *
+ * `style` earns its place because a genre's BPM range can snap the timeline to a
+ * different tempo, which moves the rests and so changes which of them qualify for
+ * a line -- `tabata-20-10--house-chill` needs a clip that `tabata-20-10` alone does
+ * not. The rest are harmless if omitted, which is why only this one bites.
+ */
+function applyTyped(command, base) {
+  const opts = command.opts();
+  const spec = { ...base };
   const copy = (key, target = key) => {
     if (command.getOptionValueSource(key) === 'cli') spec[target] = opts[key];
   };
-  for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'label', 'seed']) copy(key);
+  for (const key of ['reps', 'work', 'rest', 'leadIn', 'coolDown', 'label', 'seed', 'style']) copy(key);
   if (command.getOptionValueSource('encouragementEvery') === 'cli') {
-    spec.voice = { encouragementEvery: opts.encouragementEvery };
+    spec.voice = { ...(spec.voice ?? {}), encouragementEvery: opts.encouragementEvery };
   }
   return spec;
 }
@@ -195,6 +226,7 @@ export function registerVoicesCommand(program) {
     .option('--cool-down <sec>', 'music and outro after the last interval')
     .option('--label <text>', 'spoken in the intro')
     .option('--seed <n>', 'seed, which affects phrase choice')
+    .option('--style <style>', 'genre, when it snaps the timeline differently')
     .option('--encouragement-every <n>', 'speak encouragement in every Nth rest')
     .option('--provider <provider>', `provider to use (${Object.keys(PROVIDERS).join(', ')})`, 'kokoro')
     .option('--voice-id <id>', 'voice id', 'af_heart')

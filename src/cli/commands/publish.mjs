@@ -80,7 +80,7 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
         selection,
         presetName: item.preset,
         opts: { out: file },
-        warmHint: `itm voices warm --preset ${item.preset} --seed ${item.spec.seed}`,
+        warmHint: `itm voices warm --preset ${item.preset} --style ${item.style} --seed ${item.spec.seed}`,
       });
     }
 
