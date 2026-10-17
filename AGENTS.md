@@ -32,7 +32,7 @@ is outstanding and what is deliberately parked.
 Working commands:
 
 ```bash
-npm test                 # 358 passing
+npm test                 # 368 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
 node bin/itm.mjs render --preset classic-hiit-45-15       # 12 min track in ~55 s
@@ -198,10 +198,31 @@ All measured, not assumed. Details in `docs/p0-findings.md`.
   `resolveDrumSamples()`, which fetches the pack once and falls back per voice to
   the synthesized pack. A render that loses the drum bed leaves only the melodic
   layer, which is where the "every genre sounds the same" bug came from.
-- **The three styles must not share a key.** `chordNotes()`/`bassline()` default to
+- **The fx vocabulary was under-stated.** "Not verified" was not "not supported":
+  `.distort()`, `.delay()`+`.delaytime`/`.delayfeedback`, `.tremolo()`, `.vowel()`
+  and the filters all work. `.crush()`, `.coarse()`, `.chorus()` and `.roomsize()`
+  parse but do nothing in this engine, and `.voicing()` renders silence. `.shape()`
+  and `.distort()` raise the level a lot (`.distort(2)` pins the peak at 1.0), so a
+  driven part must be re-levelled with `spike/p4-fx.mjs` / `spike/p4-levels.mjs`.
+- **A bank is a name prefix, not a registry.** `.bank('X')` + `s('bd')` resolves
+  sample id `X_bd`, so a bank works only if `X_bd` is in the local `samples({...})`
+  map — the flat `publicDir` stays one directory. Machine kits are not in
+  `tidalcycles/dirt-samples`; they come from `ritchse/tidal-drum-machines` (see
+  `BANKS` in `src/audio/dirt.mjs`). A style declares `banks: ['TR909']` and the
+  renderer fetches exactly those voices. Array values for `s('bd:1')`/`.n(1)`
+  variants do not decode through this path.
+- **No two styles may share a key.** `chordNotes()`/`bassline()` default to
   A minor (`root = 9`), so a style that forgets its `key`/`scale` silently plays
   techno's pitches and chord. Each style sets `key`/`scale`/`chordDegree`; the
-  `style identity` tests guard that they stay distinct.
+  `style identity` tests guard that they stay distinct. Adding a style means adding
+  it to `STYLES` in `src/music/generate.mjs`, to `src/plan/styles.mjs`, and to the
+  test `GENRES`/`BREAKBEAT` lists.
+- **A ported style is not a literal port.** The hand-written sources used `.bank()`
+  (a no-op unless the bank is registered), `sd` (not in the kit — it is
+  `bd cp hh oh rim perc`), `.voicing()` (renders silence here), and a `sine.range()`
+  LFO (measured to not modulate). `.distort()`/`.delay*()` are fine — see the fx
+  bullet above. Substitute what the harness has; for the dubstep wobble that was a
+  lowpass *pattern* on the eighth notes.
 - **Kokoro emits 24 kHz mono 32-bit float**, not 44.1 kHz. Resampling is
   mandatory. Strudel's renderer emits 44.1 kHz 16-bit int.
 - **Do not use `kokoro-js`'s `list_voices()`** — it console.tables and returns

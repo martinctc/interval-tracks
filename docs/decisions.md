@@ -137,28 +137,46 @@ Consequences:
 - Genre presets supply a *target* BPM that the snap algorithm searches near, not
   a fixed value.
 
-## D6 — Genres: techno, house, drum & bass
+## D6 — Genres: techno, house, drum & bass, house-chill, dark dubstep/dnb
 
 **Status:** accepted for the prototype
 
-Three styles in `src/music/styles/`. Target BPM ranges:
+Styles in `src/music/styles/`. Target BPM ranges:
 
 | Style | Target BPM | Notes |
 | --- | --- | --- |
-| `techno` | 126–140 | four-on-the-floor, driving offbeat bass, builds during rest |
-| `house` | 120–126 | four-on-the-floor, offbeat chord stabs, swung hats |
-| `dnb` | 170–176 | breakbeat, half-time feel, sub + reese bass |
+| `techno` | 118–142 | four-on-the-floor, driving offbeat bass, builds during rest |
+| `house` | 116–132 | four-on-the-floor, offbeat chord stabs, swung hats |
+| `dnb` | 165–182 | breakbeat, half-time feel, sub + reese bass |
+| `house-chill` | 166–182 | mellow rolling breakbeat, warm pad, soft sine sub |
+| `dark-dubstep-dnb` | 164–182 | half-time, stepped wobble bass, dark phrygian stabs |
 
 `bells-only` is also required as a genre since D3 makes bells-first a real
 product (see the bells-only milestone at P3).
 
 Each genre is its own tune, not just its own drum bed. A style declares
 `key` / `scale` / `chordDegree` (techno A minor, house D dorian with the chord on
-the IV, dnb F minor) and threads them through `bassline()` / `chordNotes()`. Until
-those fields existed every style was hard-wired to A minor via `chordNotes(0, 4)`,
-so all three rotated the same three bass pitches (a, d, f) and the same
-`<a4 c5 e5>` stab — different drums, identical tune, and no way to tell them
-apart by ear.
+the IV, dnb F minor, house-chill G minor, dark-dubstep-dnb E phrygian) and
+threads them through `bassline()` / `chordNotes()`. Until those fields existed
+every style was hard-wired to A minor via `chordNotes(0, 4)`, so all three
+rotated the same three bass pitches (a, d, f) and the same `<a4 c5 e5>` stab —
+different drums, identical tune, and no way to tell them apart by ear. The
+`style identity` tests enforce that no two styles share a key.
+
+`house-chill` and `dark-dubstep-dnb` were ported from hand-written Strudel
+programs. The port is not literal: the source used `.bank()` (no banks here),
+`sd` (not in the kit), `.distort()`/`.delay*()`/`.voicing()` (not in the verified
+vocabulary) and a `sine.range()` LFO for the wobble. Banks and unavailable fx
+were dropped, `sd` became `cp`/`rim`, and the wobble became a lowpass *pattern*
+on the eighth notes — measured to modulate where the LFO did not, and
+deterministic.
+
+The fx list was later re-measured (`spike/p4-fx.mjs`): `.distort()`, `.delay()`
++ `delaytime`/`delayfeedback`, `.tremolo()`, `.vowel()` and the filters **do**
+work; only `.crush()`, `.coarse()`, `.chorus()`, `.roomsize()` (no-ops) and
+`.voicing()` (silent) are unusable. `dark-dubstep-dnb` now uses a driven bass and
+a delayed stab, re-levelled back to the techno target because drive and delay
+raise RMS. Extra drum kits are available as banks (see D8).
 
 ## D7 — Output format: MP3
 
@@ -204,6 +222,19 @@ recorded (BD0050 is 1.5 s, HT50 a full second), so each is trimmed to a hit
 length — untrimmed, a four-on-the-floor kick rings for a second and a half and
 smears the mix; and their levels are inconsistent (handclap peaks at 0.96, kick at
 0.66), so each is normalised to match the synthesized targets.
+
+### Extra kits: banks (added at P5)
+
+A bank in Strudel is a name *prefix*: `.bank("X")` + `s("bd")` resolves sample id
+`X_bd`, so an extra kit is simply more entries in the same local `samples({...})`
+map (`TR909_bd -> TR909_bd.wav`), served from the same flat `publicDir`. Machine
+kits are not in `tidalcycles/dirt-samples` (per-voice folders only) — they come
+from `ritchse/tidal-drum-machines`, one folder per voice. `BANKS` in
+`src/audio/dirt.mjs` lists the voices; a style declares `banks: ['TR909']` and the
+renderer fetches exactly those, with the same per-voice synth fallback as the base
+kit, so a style that names no bank fetches nothing extra. Multi-variant selection
+(`s("bd:1")` / `.n(1)`) does not decode through this local map, so each voice is a
+single file. See `spike/p4-fx.mjs` and `docs/p0-findings.md`.
 
 ## D9 — No UI; CLI + documentation only
 

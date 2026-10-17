@@ -165,6 +165,39 @@ One bug of my own worth recording: I trimmed the pad using cycles where frames
 were needed, producing a 164 kB size mismatch. Trim in **frames**, derived as
 `padSeconds / cps * sampleRate`.
 
+### superdough fx: which controls actually do something
+
+`@strudel/web` is loaded whole, so the full superdough control set is present —
+but AGENTS.md had marked `.distort()`, `.delay*()`, `.voicing()` and `.bank()` as
+"not in the verified vocabulary", which was really "not yet probed". Reproduce
+with `node spike/p4-fx.mjs`, which renders a sustained saw note through each
+control and reports the rms delta from the dry note — a no-op and a working
+control are otherwise indistinguishable by reading code:
+
+| Control | delta rms | note |
+| --- | --- | --- |
+| `.shape(0.6)` | +0.107 | waveshaper drive; peak 0.63 -> 0.94 |
+| `.distort(2)` | +0.199 | **peak pinned at 1.0 — clips**; `"2:.5"` gentler (+0.059) |
+| `.delay(0.5)` (+ `delaytime` / `delayfeedback`) | +0.018 | audible repeats; tail under the 1 s slice pad |
+| `.tremolo(8)` / `.vowel("<a e i>")` | -0.012 / -0.013 | work |
+| `.lpf` / `.hpf` / `.bpf` + `.resonance`, `.lpenv` | timbre moves | rms is a blunt detector for filters |
+| `.crush()` `.coarse()` `.chorus()` `.roomsize()` | ~0 | **parse but no-op in this engine** |
+| `.voicing()` | **silent** | renders no audio at all |
+
+Consequence: drive and delay are usable, but `.shape()`/`.distort()` raise the
+level enough to clip, so a driven part has to be re-levelled with
+`spike/p4-levels.mjs` — the same RMS discipline as the `gain()` trap below.
+
+### Banks are a name prefix
+
+`.bank("X")` + `s("bd")` resolves sample id `X_bd`; there is no bank registry.
+Registering `X_bd` in the local `samples({...})` map is therefore enough to make a
+bank work, and the served `publicDir` stays a single flat directory. Machine kits
+are not in `tidalcycles/dirt-samples` (per-voice folders only) — they come from
+`ritchse/tidal-drum-machines`, one folder per voice. One real limitation: a map
+value that is an *array* (`{ bd: [a.wav, b.wav] }`, selected with `s("bd:1")` or
+`.n(1)`) fails to decode through this path, so banks register one file per voice.
+
 ---
 
 ## P0.2 — Kokoro in Node

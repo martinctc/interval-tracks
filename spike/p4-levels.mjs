@@ -9,19 +9,22 @@
  */
 import { parseSpec } from '../src/plan/schema.mjs';
 import { buildTimeline } from '../src/plan/timeline.mjs';
-import { generateMusic } from '../src/music/generate.mjs';
+import { generateMusic, getStyle } from '../src/music/generate.mjs';
 import { MusicRenderer } from '../src/music/render.mjs';
-import { dirtSampleMap } from '../src/audio/dirt.mjs';
+import { resolveDrumSamples } from '../src/audio/dirt.mjs';
 import { rms, writeWavFile } from '../src/audio/dsp.mjs';
 
-const [reps = '2', work = '45', rest = '15', style = 'techno'] = process.argv.slice(2);
+const [reps = '2', work = '45', rest = '15', styleName = 'techno'] = process.argv.slice(2);
 
-const spec = parseSpec({ reps: Number(reps), work: Number(work), rest: Number(rest), style, leadIn: 0 });
+const spec = parseSpec({ reps: Number(reps), work: Number(work), rest: Number(rest), style: styleName, leadIn: 0 });
 const timeline = buildTimeline(spec);
-const samples = await dirtSampleMap();
+// Resolve the same served dir + sample map the renderer uses, including any bank
+// the style declares, so a `.bank("TR909")` style measures its real drums.
+const drums = await resolveDrumSamples({ banks: getStyle(styleName).banks ?? [] });
+const samples = drums.map;
 const plan = generateMusic(timeline, { samples, seed: spec.seed });
 
-const renderer = await new MusicRenderer().start();
+const renderer = await new MusicRenderer({ publicDir: drums.dir }).start();
 let buf;
 try {
   const r = await renderer.render({

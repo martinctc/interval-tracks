@@ -31,20 +31,28 @@ export const SCORE_HEADER = `# itm music score - edit this and render it with: i
 #
 # Vocabulary, each line below verified to parse and render in this harness:
 #   samples   bd cp hh oh rim perc        the dirt pack; declared for you
+#             bank("TR909") switches the drums to the 909 kit - declare the bank
+#             on a style (see banks in src/music/styles/*.mjs); a score file cannot
+#             fetch one, so only banks the style already resolves will sound
 #   waves     sine sawtooth square triangle supersaw pulse noise
 #   melody    note("c3 e3 g3")   n("0 2 4").scale("c4:minor")   chord("<Cmin7>")
 #             note("c3 e3").add(12)        transpose; .root() does not exist
 #   rhythm    euclid(3,8)  .ply(2)  .off(1/8, x => x.fast(2))
 #             sometimesBy(0.3, x => x.fast(2))   seq([...])  slowcat(...)
-#   filters   .lpf(hz) .hpf(hz) .bpf(hz) .resonance(n)
+#   filters   .lpf(hz) .hpf(hz) .bpf(hz) .resonance(n) .lpenv(n)
 #   envelope  .attack(s) .decay(s) .sustain(v) .release(s)
 #   space     .room(0..1) .pan(0..1) .gain(v) .shape(0..1) .speed(n)
+#   fx        .distort(n) .delay(0..1) .delaytime(s) .delayfeedback(0..1)
+#             .tremolo(n) .vowel("<a e i>")
 #
-# Two traps, both measured:
+# Three traps, all measured:
 #   gain takes a linear multiplier, so write db(-12) for -12 dB. A negative
 #   number there is a 12x amplification: it clips and gets louder, not quieter.
 #   .off() and sometimesBy() take a function. .off(1/8, x => x.fast(2)), not
 #   .off(1/8, x.fast(2)) - the second form fails with "t is not a function".
+#   .crush() .coarse() .chorus() .roomsize() parse but do nothing in this
+#   engine, and .voicing() renders silence. .shape() and .distort() raise the
+#   level a lot, so a driven part can clip: check with spike/p4-levels.mjs.
 #   arp() and .cutoff() are not usable here; superimpose() needs a different
 #   signature than the docs show. Check with itm render --dry-run before a full
 #   render if you use anything not listed above.

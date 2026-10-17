@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { DIRT_PACK, dirtPathFor, dirtDir, synthDir, cachedVoices, dirtComplete, resolveDrumSamples } from '../../src/audio/dirt.mjs';
+import { DIRT_PACK, dirtPathFor, dirtDir, synthDir, cachedVoices, dirtComplete, resolveDrumSamples, BANKS, BANK_NAMES, bankFileName } from '../../src/audio/dirt.mjs';
 import { loadDrumKit } from '../../src/audio/drums.mjs';
 import { renderDrum, renderDrumSet } from '../../src/audio/drums.mjs';
 import { bufferSeconds, peak } from '../../src/audio/dsp.mjs';
@@ -181,5 +181,63 @@ describe('resolveDrumSamples', () => {
 
   it('rejects an unknown source', async () => {
     await expect(resolveDrumSamples({ source: 'nonsense' })).rejects.toThrow(/unknown drum source/);
+  });
+});
+
+/**
+ * Extra kits are registered as Strudel *banks*: `.bank("TR909")` + `s("bd")`
+ * resolves the id `TR909_bd`. The renderer reads the bank list off the style and
+ * fetches only those voices.
+ */
+describe('bank kits', () => {
+  it('declares TR909 with voices drawn from the base kit names', () => {
+    expect(BANK_NAMES).toContain('TR909');
+    for (const name of Object.keys(BANKS.TR909)) {
+      expect(Object.keys(DIRT_PACK), name).toContain(name);
+    }
+  });
+
+  it('points at real files in the drum-machines repo', () => {
+    for (const kit of Object.values(BANKS)) {
+      for (const [name, remote] of Object.entries(kit)) {
+        expect(remote, name).toMatch(/^machines\/[A-Za-z0-9]+\/[a-z0-9-]+\/[A-Za-z0-9-]+\.wav$/);
+      }
+    }
+  });
+
+  it('flattens the cached filename to a bank-prefixed id', () => {
+    expect(bankFileName('TR909', 'kick')).toBe('TR909_bd.wav');
+    expect(bankFileName('TR909', 'closedHat')).toBe('TR909_hh.wav');
+  });
+
+  it('adds the bank voices to the map, prefixed, with no cache and no network', async () => {
+    const r = await resolveDrumSamples({ source: 'dirt', allowNetwork: false, banks: ['TR909'] });
+    for (const id of ['TR909_bd', 'TR909_cp', 'TR909_hh', 'TR909_oh', 'TR909_rim']) {
+      expect(r.map, id).toHaveProperty(id);
+      expect(existsSync(path.join(r.dir, r.map[id])), id).toBe(true);
+    }
+    // The six base voices are still there, so a bank does not displace the kit.
+    for (const id of ['bd', 'cp', 'hh', 'oh', 'perc', 'rim']) expect(r.map, id).toHaveProperty(id);
+  });
+
+  it('resolves bank voices under synth without any network call', async () => {
+    const originalFetch = globalThis.fetch;
+    let called = 0;
+    globalThis.fetch = (...args) => {
+      called++;
+      return originalFetch(...args);
+    };
+    try {
+      const r = await resolveDrumSamples({ source: 'synth', allowNetwork: true, banks: ['TR909'] });
+      expect(called, 'synth must not touch the network').toBe(0);
+      expect(r.map).toHaveProperty('TR909_bd');
+      expect(existsSync(path.join(r.dir, r.map.TR909_bd))).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('rejects an unknown bank', async () => {
+    await expect(resolveDrumSamples({ banks: ['NOPE'] })).rejects.toThrow(/unknown bank/);
   });
 });

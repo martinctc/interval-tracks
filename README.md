@@ -44,6 +44,46 @@ itm voices warm --preset classic-hiit-45-15
 segment table, the cue sheet with timestamps, the chosen BPM and whether it
 snapped, and the music that would be rendered. Use it before anything expensive.
 
+## How the music is generated (the stack)
+
+Tracks are generated from code, not composed in a DAW or assembled from samples.
+Two languages are in play, and it helps to know which is which before writing a
+custom track:
+
+- **Node ESM (JavaScript)** — the whole tool. Spec, bar-snapping, timeline, TTS and
+  mixing are plain `.mjs` modules. All time arithmetic lives in
+  `src/plan/timeline.mjs`.
+- **Strudel** — the music. Strudel is a JavaScript live-coding language; a pattern
+  is written in its mini-notation, e.g.
+  `note("a2 ~ d3 ~ f3 ~ ~ a2").s("sawtooth")`, and **one cycle is one bar**. A style
+  (`src/music/styles/<name>.mjs`) is a JS object whose `section()` returns Strudel
+  source strings for `intro`/`build`/`work`/`drop`/`relief`/`outro`.
+
+The pipeline for one render:
+
+```
+spec (zod-validated)
+  -> snap the tempo so every interval boundary is a bar line
+  -> timeline: segments and cues, in exact rationals
+  -> Strudel source per bar, generated from the chosen style
+  -> rendered in a real browser: Vite + Playwright Chromium running Web Audio
+     OfflineAudioContext, in ~8 s slices (Strudel does not run in Node)
+  -> bells (DSP) + speech (Kokoro, pre-cached) + drums (DSP or dirt-samples WAVs)
+  -> mixed and ducked under speech, then encoded to MP3 (ffmpeg-static)
+```
+
+Consequences worth remembering:
+
+- **This is not a Node audio library.** Strudel only runs in a browser, so every
+  music render boots headless Chromium; `itm render` needs Playwright's Chromium.
+- **The music is bar-aligned.** Tempo is derived, not chosen (see *Tempo is
+  derived*, below), so an arrangement change lands exactly when the workout does.
+- **Patterns cost render time quadratically in step count**, so grids stay at 4 or
+  8 steps. See `docs/p0-findings.md` before changing `src/music/`.
+
+For the vocabulary and its traps, run `itm score` — it prints the verified Strudel
+list into the file header. The full stack table is in `AGENTS.md`.
+
 ## Commands
 
 | command | what it does |
@@ -90,10 +130,11 @@ must stay that way.
 | `long-90-60` | 6 × 90 s / 60 s |
 | `bells-only-45-15` | 8 × 45 s / 15 s, no music |
 
-All of them name `techno` for now, but `-s/--style` switches between three
-genres that are now genuinely distinct tunes: each has its own key, mode and
-chord — `techno` A minor, `house` D dorian, `dnb` F minor — on top of different
-drums and tempo. See **Styles and drums** under render flags.
+All of them name `techno` for now, but `-s/--style` switches between five
+genres, each a genuinely distinct tune with its own key, mode, chord, tempo and
+drums: `techno` (A minor), `house` (D dorian), `dnb` (F minor), `house-chill`
+(G minor) and `dark-dubstep-dnb` (E phrygian). See **Styles and drums** under
+render flags.
 
 Presets describe uniform intervals only. A real Tabata's 20/10 then 40/20 halves
 are not expressible in the current model.
@@ -165,18 +206,42 @@ Output: `--dry-run`, `--json`, `--force`, `--keep-intermediates`.
 
 ### Styles and drums
 
-`-s/--style` selects one of three genres. They are separate tunes, not one bed
+`-s/--style` selects one of five genres. They are separate tunes, not one bed
 with different drums: each sets its own key, mode and chord in
-`src/music/styles/<name>.mjs` (techno A minor, house D dorian, dnb F minor), plus
-its own tempo and drum pattern. Until those fields existed all three were
-hard-wired to A minor, so they rotated the same three bass pitches and the same
-chord stab and were confusable by ear.
+`src/music/styles/<name>.mjs`, plus its own tempo and drum pattern.
+
+| style | key | feel |
+| --- | --- | --- |
+| `techno` | A minor | four-on-the-floor, driving offbeat bass |
+| `house` | D dorian | four-on-the-floor, offbeat IV stab |
+| `dnb` | F minor | half-time breakbeat, sub + reese bass |
+| `house-chill` | G minor | mellow rolling breakbeat, warm pad, soft sine sub |
+| `dark-dubstep-dnb` | E phrygian | half-time, stepped wobble bass, dark stabs |
+
+Before `key`/`scale`/`chordDegree` existed, every style was hard-wired to A
+minor, so they rotated the same three bass pitches and the same chord stab and
+were confusable by ear.
+
+`house-chill` and `dark-dubstep-dnb` were ported from hand-written Strudel. The
+wobble in `dark-dubstep-dnb` is a lowpass *pattern* on the eighth notes
+(`lpf("120 900 ...")`), not an LFO: an LFO was tried and left the level
+unchanged, so it was not actually modulating. That style also uses two effects
+that measurably work — a driven bass (`.shape()`) and an echoed stab (`.delay()`
++ `delaytime`/`delayfeedback`) — re-levelled so the drive and delay do not push
+the work sections past the target loudness.
 
 `--drums dirt` (the default) fetches the 426 KB dirt-samples pack once, on the
 first music render, then serves it locally — after that a render is offline. If
 the pack is absent and cannot be fetched, the missing voices fall back to the
 synthesized pack and the render warns, rather than playing no drums at all.
 `--drums synth` skips the network entirely.
+
+A style can also declare **extra drum banks**. `dark-dubstep-dnb` declares
+`banks: ['TR909']`, so its drums come from the 909 kit (fetched per voice from
+`ritchse/tidal-drum-machines` the first time that style renders, then cached). A
+style with no `banks` fetches nothing extra. Banks are purely a naming prefix
+(`.bank("TR909")` + `s("bd")` → sample id `TR909_bd`), so a bank works only if the
+style's voices are registered locally; there is no online bank registry.
 
 ## What the tool will not do
 

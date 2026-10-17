@@ -38,6 +38,46 @@ export const DIRT_PACK = {
 export const DIRT_IDS = { kick: 'bd', clap: 'cp', closedHat: 'hh', openHat: 'oh', rim: 'rim', perc: 'perc' };
 
 /**
+ * Extra drum kits, registered as Strudel *banks* (D6 addendum).
+ *
+ * A bank in Strudel is only a name *prefix*: `.bank("TR909")` + `s("bd")` looks
+ * up sample id `TR909_bd`. Measured: registering `TR909_bd` in the local
+ * `samples({...})` map makes `.bank("TR909")` play it, with no engine change.
+ *
+ * These come from a different repo than the dirt pack - `tidalcycles/dirt-samples`
+ * has no machine kits, only per-voice folders; the TR-x0x/DR-xxx machines live in
+ * `ritchse/tidal-drum-machines`, one folder per voice. Files are cached flat with
+ * a bank prefix (`TR909_bd.wav`) so a name like `hh01.wav` cannot collide with the
+ * base kit or another bank, and so every sample can be served from the single
+ * `publicDir` the renderer already uses.
+ *
+ * Keys are the same voice names as DIRT_PACK, so the synthesized fallback voice
+ * and the `DIRT_IDS` id mapping are reused unchanged. One file per voice for now:
+ * multi-variant selection (`s("x:1")` / `.n(1)`) does not decode through the local
+ * basename map, so variants are deliberately not registered.
+ */
+export const BANK_REPO = 'ritchse/tidal-drum-machines';
+export const BANK_BRANCH = 'main';
+const BANK_RAW_BASE = `https://raw.githubusercontent.com/${BANK_REPO}/${BANK_BRANCH}`;
+
+export const BANKS = {
+  TR909: {
+    kick: 'machines/RolandTR909/rolandtr909-bd/Bassdrum-01.wav',
+    clap: 'machines/RolandTR909/rolandtr909-cp/Clap.wav',
+    closedHat: 'machines/RolandTR909/rolandtr909-hh/hh01.wav',
+    openHat: 'machines/RolandTR909/rolandtr909-oh/oh01.wav',
+    rim: 'machines/RolandTR909/rolandtr909-rim/rs01.wav',
+  },
+};
+
+export const BANK_NAMES = Object.keys(BANKS);
+
+/** Cached filename for a bank voice, flat in the served dir. */
+export function bankFileName(bank, name) {
+  return `${bank}_${DIRT_IDS[name]}.wav`;
+}
+
+/**
  * Per-voice trim and target peak.
  *
  * The dirt files are long — BD0050 is 1.5 s and HT50 a full second — because
@@ -93,8 +133,8 @@ export function dirtComplete() {
   return cachedVoices().length === Object.keys(DIRT_PACK).length;
 }
 
-async function download(remote, dest) {
-  const response = await fetch(`${RAW_BASE}/${remote}`);
+async function download(remote, dest, base = RAW_BASE) {
+  const response = await fetch(`${base}/${remote}`);
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${remote}`);
   const buffer = Buffer.from(await response.arrayBuffer());
   await ensureDir(path.dirname(dest));
@@ -221,7 +261,7 @@ async function writeSynthSample(name, dest) {
  *   `dir` is the directory to serve as the renderer's publicDir; `map` names
  *   files inside it.
  */
-export async function resolveDrumSamples({ source = 'dirt', allowNetwork = true } = {}) {
+export async function resolveDrumSamples({ source = 'dirt', allowNetwork = true, banks = [] } = {}) {
   if (source === 'synth') {
     const dir = synthDir();
     await ensureDir(dir);
@@ -230,6 +270,14 @@ export async function resolveDrumSamples({ source = 'dirt', allowNetwork = true 
       const base = `${name}.wav`;
       await writeSynthSample(name, path.join(dir, base));
       map[DIRT_IDS[name]] = base;
+    }
+    for (const bank of banks) {
+      const kit = requireBank(bank);
+      for (const name of Object.keys(kit)) {
+        const file = bankFileName(bank, name);
+        await writeSynthSample(name, path.join(dir, file));
+        map[`${bank}_${DIRT_IDS[name]}`] = file;
+      }
     }
     return { dir, map, source: 'synth', fellBack: [] };
   }
@@ -255,6 +303,42 @@ export async function resolveDrumSamples({ source = 'dirt', allowNetwork = true 
     map[DIRT_IDS[name]] = base;
     fellBack.push(name);
   }
+
+  // Banks. Same per-voice fallback contract as the base kit: a bank voice that
+  // cannot be fetched becomes the synthesized voice, never a missing id.
+  for (const bank of banks) {
+    const kit = requireBank(bank);
+    for (const name of Object.keys(kit)) {
+      const id = `${bank}_${DIRT_IDS[name]}`;
+      const file = bankFileName(bank, name);
+      const dest = path.join(dir, file);
+      if (existsSync(dest)) {
+        map[id] = file;
+        continue;
+      }
+      if (!allowNetwork) {
+        await writeSynthSample(name, dest);
+        map[id] = file;
+        fellBack.push(id);
+        continue;
+      }
+      try {
+        await download(kit[name], dest, BANK_RAW_BASE);
+        map[id] = file;
+      } catch (err) {
+        log.warn(`could not fetch ${bank} ${name}: ${err.message}; using synthesized fallback`);
+        await writeSynthSample(name, dest);
+        map[id] = file;
+        fellBack.push(id);
+      }
+    }
+  }
   return { dir, map, source: 'dirt', fellBack };
+}
+
+function requireBank(bank) {
+  const kit = BANKS[bank];
+  if (!kit) throw new Error(`unknown bank "${bank}". Available: ${BANK_NAMES.join(', ')}`);
+  return kit;
 }
 

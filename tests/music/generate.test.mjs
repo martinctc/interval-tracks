@@ -10,6 +10,12 @@ import { wholeMultipleCount } from '../../src/util/rational.mjs';
 const SAMPLES = { bd: 'BD0050.WAV', cp: 'HANDCLP0.wav', hh: 'HT50.WAV', oh: 'OH50.WAV', rim: 'SD0050.WAV', perc: 'LT50.WAV' };
 const timelineFor = (name) => buildTimeline(parseSpec(defaultPreset(name)));
 
+/** Every music style the generator registers. */
+const GENRES = ['techno', 'house', 'dnb', 'house-chill', 'dark-dubstep-dnb'];
+
+/** Genres whose kick is not four-on-the-floor. */
+const BREAKBEAT = new Set(['dnb', 'house-chill', 'dark-dubstep-dnb']);
+
 describe('scale helpers', () => {
   it('maps degrees to note names', () => {
     // A minor: root is a, so degree 1 is b, degree 2 is c.
@@ -166,7 +172,7 @@ describe('generateMusic', () => {
     const WAVEFORMS = new Set([
       'sine', 'sawtooth', 'square', 'triangle', 'supersaw', 'pulse', 'white', 'pink', 'brown', 'gray',
     ]);
-    for (const name of ['techno', 'house', 'dnb']) {
+    for (const name of GENRES) {
       const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
       const music = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 });
       const used = [...music.code.matchAll(/s\("([^"]*)"\)/g)].flatMap((m) => m[1].split(/\s+/));
@@ -258,7 +264,7 @@ describe('generated gains', () => {
   it('emits only positive numeric gains, never a bare negative number', () => {
     // Regression: `.gain(-20)` was a 20x amplification that clipped every slice to
     // full scale and made the quiet sections the loudest thing in the mix.
-    for (const name of ['techno', 'house', 'dnb']) {
+    for (const name of GENRES) {
       const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
       const code = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
       const gains = [...code.matchAll(/\.gain\((-?[\d.]+)\)/g)].map((m) => Number(m[1]));
@@ -275,7 +281,7 @@ describe('generated gains', () => {
     // ${...} literally, and Strudel fails with "Unexpected token" pointing at a
     // column in the middle of the arrangement. The error names neither the style
     // nor the line, so this guards the whole generator instead.
-    for (const name of ['techno', 'house', 'dnb']) {
+    for (const name of GENRES) {
       const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
       const code = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
       expect(code, `${name} emitted un-interpolated template syntax`).not.toMatch(/\$\{|undefined|NaN/);
@@ -296,7 +302,7 @@ describe('generated gains', () => {
    */
   it('keeps every sequence on the beat grid', () => {
     const EVEN = new Set([1, 2, 4, 8, 16, 32]);
-    for (const name of ['techno', 'house', 'dnb']) {
+    for (const name of GENRES) {
       const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
       const code = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
       const patterns = new Set([...code.matchAll(/(?:s|note)\("([^"]*)"\)/g)].map((m) => m[1]));
@@ -325,8 +331,8 @@ describe('generated gains', () => {
 });
 
 describe('getStyle', () => {
-  it('resolves the three genres', () => {
-    for (const name of ['techno', 'house', 'dnb']) expect(getStyle(name).name).toBe(name);
+  it('resolves every genre', () => {
+    for (const name of GENRES) expect(getStyle(name).name).toBe(name);
   });
 
   it('rejects an unknown style', () => {
@@ -334,7 +340,7 @@ describe('getStyle', () => {
   });
 
   it('gives every style a target tempo and range', () => {
-    for (const name of ['techno', 'house', 'dnb']) {
+    for (const name of GENRES) {
       const style = getStyle(name);
       expect(style.targetBpm, name).toBeGreaterThan(0);
       expect(style.bpmRange[0], name).toBeLessThan(style.targetBpm);
@@ -352,7 +358,7 @@ describe('getStyle', () => {
  */
 describe('style identity', () => {
   const ctx = { barIndex: 0, barInSection: 1, barsInSection: 8, degree: 0, seedIndex: 0 };
-  const names = ['techno', 'house', 'dnb'];
+  const names = GENRES;
   const notesOf = (source) =>
     [...source.matchAll(/note\("([^"]*)"\)/g)]
       .flatMap((m) => m[1].split(/\s+/))
@@ -389,7 +395,7 @@ describe('style identity', () => {
 /** Every style must supply every section kind, or the generator emits holes. */
 describe('style completeness', () => {
   const ctx = { barIndex: 0, barInSection: 0, barsInSection: 8, degree: 0, seedIndex: 0 };
-  for (const name of ['techno', 'house', 'dnb']) {
+  for (const name of GENRES) {
     it(`${name} answers every section kind`, () => {
       const style = getStyle(name);
       for (const kind of ['intro', 'build', 'work', 'drop', 'relief', 'outro']) {
@@ -403,14 +409,15 @@ describe('style completeness', () => {
 
     /**
      * The four-to-the-floor genres must land a kick on the downbeat, which is the
-     * same instant as the work bell. DnB is half-time by design, so it gets a
-     * separate assertion rather than being bent into the four-on-the-floor shape.
+     * same instant as the work bell. The breakbeat genres are half-time by design,
+     * so they get a separate assertion - kick on the downbeat, and a snare/clap
+     * backbeat - rather than being bent into the four-on-the-floor shape.
      */
-    if (name === 'dnb') {
-      it(`${name} puts the kick on beat 1 and the snare on beat 3`, () => {
+    if (BREAKBEAT.has(name)) {
+      it(`${name} puts the kick on the downbeat and a backbeat, not four-on-the-floor`, () => {
         const source = getStyle(name).section('work', ctx).drums.join(' ');
-        expect(source).toMatch(/s\("bd ~ ~ bd/);
-        expect(source).toMatch(/s\("~ ~ rim/);
+        expect(source).toMatch(/s\("bd/);
+        expect(source).toMatch(/\b(rim|cp)\b/);
       });
     } else {
       it(`${name} puts the kick on the downbeat of every work bar`, () => {

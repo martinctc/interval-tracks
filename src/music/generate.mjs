@@ -2,6 +2,8 @@ import { Rat, wholeMultipleCount } from '../util/rational.mjs';
 import { techno } from './styles/techno.mjs';
 import { house } from './styles/house.mjs';
 import { dnb } from './styles/dnb.mjs';
+import { houseChill } from './styles/house_chill.mjs';
+import { darkDubstepDnb } from './styles/dark_dubstep_dnb.mjs';
 import { SECTION_KINDS } from './styles/common.mjs';
 
 /**
@@ -18,7 +20,7 @@ import { SECTION_KINDS } from './styles/common.mjs';
  * pattern.
  */
 
-export const STYLES = { techno, house, dnb };
+export const STYLES = { techno, house, dnb, 'house-chill': houseChill, 'dark-dubstep-dnb': darkDubstepDnb };
 
 /** How many bars at the end of a rest become a build rather than plain relief. */
 export const BUILD_BARS = 2;

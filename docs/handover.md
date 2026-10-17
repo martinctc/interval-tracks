@@ -3,7 +3,7 @@
 Where this is, what is outstanding, and what is deliberately not done. Written to
 be picked up cold — no need to read the git history first.
 
-**Last updated:** after the style-key and silent-drums fixes. 358 tests passing, 17 files.
+**Last updated:** after adding extra drum banks (`TR909`) and wiring measured fx into the dark-dubstep style. 368 tests passing, 17 files.
 
 ---
 
@@ -62,6 +62,27 @@ symptom:
   to the synthesized pack if that fails, and it never returns a map missing a voice.
   `--drums synth` is now honoured — it was accepted and ignored before. See D8.
 
+Two new styles, `house-chill` and `dark-dubstep-dnb`, were ported from
+hand-written Strudel programs. The port is not literal: the sources used
+`.bank()`, `sd`, `.distort()`, `.delay*()`, `.voicing()` and a `sine.range()` LFO,
+none of which work here. Banks and unavailable fx were dropped, `sd` became
+`cp`/`rim`, and the dubstep wobble became a lowpass *pattern* on the eighth notes
+(`lpf("120 900 …")`) — an LFO was tried first and left the level unchanged, i.e.
+was not modulating, so the stepped pattern is both effective and deterministic.
+Both styles were level-checked with `spike/p4-levels.mjs`: work ≈ 0.16–0.18 RMS,
+relief dropping to ~30% of work, matching techno. See D6 and the README table.
+
+**The fx and bank picture is now measured, not assumed.** `spike/p4-fx.mjs`
+renders a sustained note through each superdough control: `.distort()`, `.delay*()`,
+`.tremolo()`, `.vowel()` and the filters all work; `.crush()`, `.coarse()`,
+`.chorus()` and `.roomsize()` are no-ops and `.voicing()` is silent. Banks turned
+out to be just a name prefix (`.bank("TR909")` + `s("bd")` → id `TR909_bd`), so the
+renderer registers the `TR909_*` ids from `BANKS` in `src/audio/dirt.mjs`, fetching
+those voices from `ritchse/tidal-drum-machines` (only when a style declares
+`banks`). `dark-dubstep-dnb` now uses the 909 kit and a driven, delayed stab, with
+its gains re-levelled back to the techno target after the drive and delay added
+RMS. Details in `docs/p0-findings.md`.
+
 ## What it does today
 
 ```bash
@@ -96,10 +117,11 @@ See `README.md` for the full flag list and the audio vocabulary.
 
 ### Deliberately parked
 
-- **`house` and `dnb` styles in presets.** All presets still name `techno`. The
-  original reason — the three were indistinguishable by ear — no longer holds (see
+- **Non-techno styles in presets.** All presets still name `techno`. The
+  original reason — the styles were indistinguishable by ear — no longer holds (see
   D6), so changing a preset's `style` is now a real choice rather than a no-op, but
-  they remain unpreset for now. **`dnb` has an unfixed level bug**: its rest
+  they remain unpreset for now. That includes the two ported styles; neither is in
+  a preset yet. **`dnb` has an unfixed level bug**: its rest
   measures louder than its work (0.241 vs 0.19), the same inversion fixed for techno
   in `2a47b92`. Check it with `spike/p4-levels.mjs` before trusting it.
 - **`spike/p3-verify.mjs` gives a false negative** on any music render: it
@@ -166,9 +188,10 @@ Full list in `AGENTS.md`. These are the ones that cost the most time:
 ## Reproducing a check
 
 ```bash
-npm test                                  # 358 passing
+npm test                                  # 368 passing
 node bin/itm.mjs preflight
 node spike/p4-levels.mjs 2 45 15 techno --bars   # per-bar level by section
+node spike/p4-fx.mjs                      # which superdough fx are real vs no-op
 node spike/p4-grid.mjs                    # any sequence off the beat grid
 node spike/p4-align.mjs out/x.mp3 45 128  # kick vs bell, in ms
 node spike/p4-query.mjs 7 10              # hap count vs query position

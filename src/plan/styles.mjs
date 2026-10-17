@@ -28,6 +28,18 @@ export const STYLES = {
     bpmRange: [165, 182],
     notes: 'breakbeat, half-time feel, sub and reese bass',
   },
+  'house-chill': {
+    label: 'House chill',
+    targetBpm: 174,
+    bpmRange: [166, 182],
+    notes: 'mellow rolling breakbeat, warm pad, soft sine sub',
+  },
+  'dark-dubstep-dnb': {
+    label: 'Dark dubstep / drum and bass',
+    targetBpm: 172,
+    bpmRange: [164, 182],
+    notes: 'half-time, stepped wobble bass, dark phrygian stabs',
+  },
   'bells-only': {
     label: 'Bells only',
     targetBpm: null,

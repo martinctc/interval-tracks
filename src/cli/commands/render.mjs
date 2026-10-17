@@ -269,7 +269,7 @@ async function renderAudio({ spec, timeline, selection, presetName, opts, warmHi
   const { ensureDir } = await import('../../util/fs.mjs');
   const { paths } = await import('../../util/paths.mjs');
   const { MusicRenderer } = await import('../../music/render.mjs');
-  const { generateMusic } = await import('../../music/generate.mjs');
+  const { generateMusic, getStyle } = await import('../../music/generate.mjs');
   const { resolveDrumSamples } = await import('../../audio/dirt.mjs');
 
   if (spec.mix.format !== 'wav' && !ffmpegAvailable()) {
@@ -308,7 +308,12 @@ async function renderAudio({ spec, timeline, selection, presetName, opts, warmHi
     // its sample map with the network disabled and no fallback, so on a machine
     // where the wait was never done it emitted samples({}) and Strudel played no
     // drums at all, leaving only the (genre-identical) melodic layer.
-    const drums = await resolveDrumSamples({ source: spec.drums, allowNetwork: spec.drums !== 'synth' });
+    //
+    // `banks` comes from the style: a style that writes `.bank("TR909")` declares
+    // it, and those voices are fetched and registered as `TR909_<voice>` ids. A
+    // style with no `banks` fetches nothing extra.
+    const style = getStyle(spec.style);
+    const drums = await resolveDrumSamples({ source: spec.drums, allowNetwork: spec.drums !== 'synth', banks: style.banks ?? [] });
     if (drums.fellBack.length) {
       log.warn(`  drum pack missing ${drums.fellBack.join(', ')}; those voices use the synthesized fallback.`);
       log.warn('  Use --drums synth to choose that deliberately, or fetch the pack by rendering with network access.');
