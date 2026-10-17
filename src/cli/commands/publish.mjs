@@ -24,7 +24,7 @@ import { fromRoot } from '../../util/paths.mjs';
 import { sha256 } from '../../util/hash.mjs';
 import { log } from '../../util/logger.mjs';
 import { expandEntries, presetKind } from '../../publish/catalogue.mjs';
-import { buildManifest, keyLabel, slugFor, structureLabel, trackEntry } from '../../publish/manifest.mjs';
+import { buildManifest, keyLabel, slugFor, structureLabel, trackEntry, trackSeed } from '../../publish/manifest.mjs';
 import { renderAudio } from './render.mjs';
 
 const DEFAULT_REPO = 'martinctc/interval-tracks';
@@ -33,7 +33,8 @@ export async function publish(command) {
   const opts = command.opts();
   const outDir = path.resolve(opts.out ?? fromRoot('dist'));
   const siteDir = fromRoot('site');
-  const seed = Number.parseInt(opts.seed ?? '1', 10);
+  const baseSeed = Number.parseInt(opts.seed ?? '1', 10);
+if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got "${opts.seed}"`);
   const bitrate = Number.parseInt(opts.bitrate ?? '128', 10);
   const baseUrl = resolveBaseUrl(opts);
 
@@ -48,14 +49,16 @@ export async function publish(command) {
     const spec = parseSpec({
       ...defaultPreset(entry.preset),
       style: entry.style,
-      seed,
+      // Per track, from {--seed, slug}: one shared stream would make each track's
+      // wording depend on how many draws preceded it in the catalogue.
+      seed: trackSeed(baseSeed, slugFor(entry.preset, entry.style)),
       mix: { format: 'mp3', bitrateKbps: bitrate },
     });
     return { ...entry, spec, timeline: buildTimeline(spec) };
   });
 
   if (opts.dryRun) {
-    printCatalogue(planned, { outDir, bitrate, baseUrl });
+    printCatalogue(planned, { outDir, bitrate, baseUrl, baseSeed });
     return 0;
   }
 
@@ -70,14 +73,14 @@ export async function publish(command) {
     const reuse = !opts.force && (await exists(file));
 
     if (!reuse) {
-      const selection = selectPhrases(item.timeline, catalogue, { seed });
+      const selection = selectPhrases(item.timeline, catalogue, { seed: item.spec.seed });
       await renderAudio({
         spec: item.spec,
         timeline: item.timeline,
         selection,
         presetName: item.preset,
         opts: { out: file },
-        warmHint: `itm voices warm --preset ${item.preset}`,
+        warmHint: `itm voices warm --preset ${item.preset} --seed ${item.spec.seed}`,
       });
     }
 
@@ -150,19 +153,20 @@ async function copySite(siteDir, outDir) {
   await cp(siteDir, outDir, { recursive: true });
 }
 
-function printCatalogue(planned, { outDir, bitrate, baseUrl }) {
+function printCatalogue(planned, { outDir, bitrate, baseUrl, baseSeed }) {
   const pad = (v, n) => String(v).padEnd(n);
   log.info('');
   log.info(`  publish → ${outDir}`);
   log.info(`  ${planned.length} tracks, ${bitrate} kbps, ${baseUrl ? `assets: ${baseUrl}` : 'assets: local (relative URLs)'}`);
+  log.info(`  base seed ${baseSeed}; each track draws from its own, derived from its slug`);
   log.info('');
-  log.info(`    ${pad('slug', 38)}${pad('structure', 20)}${pad('style', 18)}${padL('dur', 10)}  ${padL('bpm', 5)}  key`);
+  log.info(`    ${pad('slug', 38)}${pad('structure', 20)}${pad('style', 18)}${padL('dur', 10)}  ${padL('bpm', 5)}  ${padL('seed', 11)}  key`);
   for (const item of planned) {
     const { tempo } = item.timeline;
     log.info(
       `    ${pad(slugFor(item.preset, item.style), 38)}${pad(structureLabel(item.spec), 20)}` +
         `${pad(item.style, 18)}${padL(formatClock(item.timeline.totalSec), 10)}  ` +
-        `${padL(tempo.bpm.toString(), 5)}  ${keyLabel(item.style) ?? '—'}`
+        `${padL(tempo.bpm.toString(), 5)}  ${padL(item.spec.seed, 11)}  ${keyLabel(item.style) ?? '—'}`
     );
   }
   log.info('');
@@ -192,7 +196,7 @@ export function registerPublishCommand(program) {
     .option('-o, --out <dir>', 'output directory', 'dist')
     .option('--catalog <file>', 'JSON array of {preset, style} entries instead of the built-in set')
     .option('--matrix', 'publish every preset × genre (large)')
-    .option('--seed <n>', 'seed for every track', '1')
+    .option('--seed <n>', 'base seed; each track derives its own from it and its slug', '1')
     .option('--bitrate <kbps>', 'web MP3 bitrate', '128')
     .option('--assets <mode>', 'releases | local', 'local')
     .option('--base-url <url>', 'Release asset base URL (implies --assets releases)')

@@ -131,7 +131,7 @@ itm publish [options]
   -o, --out <dir>      output directory                         (default dist/)
   --catalog <file>     JSON list of entries; default the built-in curated set
   --matrix             ignore --catalog; render presets × styles for the MVP set
-  --seed <n>           seed for every track                     (default 1)
+  --seed <n>           base seed; each track derives its own     (default 1)
   --bitrate <kbps>     web MP3 bitrate                          (default 128)
   --assets <mode>      releases | local                         (default local)
   --base-url <url>     Release asset base URL for --assets releases
@@ -167,6 +167,17 @@ dist/
 **Determinism & the voice cache.** A publish never synthesises speech — the same
 rule as `render`. If a clip is missing it warns with the `voices warm` command, as
 `render` does. Re-publishing the same catalogue at the same seed is a no-op.
+
+**Seeds are per track, derived from the slug.** `--seed` is a *base*: each entry
+draws with `trackSeed(baseSeed, slug)` (FNV-1a over `"<baseSeed>:<slug>"`, mapped
+to 1..2^31-1), and `tracks.json` records that derived value as the track's `seed`.
+This is not cosmetic. `selectPhrases` consumes one PRNG stream per workout, so a
+shared base seed made a track's wording depend on how many draws preceded it in
+the catalogue: adding one entry silently re-worded every other track and
+invalidated their cached clips, which is exactly what "re-publishing at the same
+seed is a no-op" forbids. Deriving from the slug makes each track's wording a
+function of `{--seed, slug}` alone. The published audio therefore differs from the
+first phase-A build, which used the base seed directly.
 
 ## 6. The site
 

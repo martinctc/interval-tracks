@@ -57,6 +57,32 @@ export function slugFor(preset, style) {
 }
 
 /**
+ * The seed one track is drawn with, derived from `--seed` and its slug.
+ *
+ * A publish renders many tracks, and `selectPhrases` consumes one PRNG stream per
+ * workout. Giving every track the same base seed meant the wording of a track
+ * depended on how many draws came before it — so adding one entry to the
+ * catalogue silently re-worded all the others and invalidated their cached
+ * clips. Deriving from the slug makes each track's wording a function of
+ * `{--seed, slug}` alone, which is what "re-publishing at the same seed is a
+ * no-op" is supposed to mean.
+ *
+ * FNV-1a over `"<baseSeed>:<slug>"`, mapped to 1..2^31-1: a positive int32 that
+ * survives the `seed` schema and stays legible in `tracks.json`. Slugs are ASCII,
+ * so `charCodeAt` is not locale-dependent and the value is stable across
+ * platforms and Node versions.
+ */
+export function trackSeed(baseSeed, slug) {
+  let hash = 2166136261 >>> 0;
+  const text = `${baseSeed}:${slug}`;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return (hash % 2147483646) + 1;
+}
+
+/**
  * One manifest track.
  *
  * @param {object} input

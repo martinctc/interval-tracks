@@ -287,14 +287,14 @@ The sharper form of the determinism invariant, which is what the code actually
 guarantees: **same seed + same spec ⇒ byte-identical output**. Anything weaker
 would have made the TTS cache useless.
 
-Known fragility, recorded rather than fixed: `publish` passes **one seed for the
-whole catalogue** (`src/cli/commands/publish.mjs:36`), so every track draws from
-the same stream. Adding a track to `src/publish/catalogue.mjs` therefore changes
-every *other* track's wording and invalidates their cached clips — which
-contradicts the "re-publishing at the same seed is a no-op" claim in
-`docs/publish-scope.md`. The fix is a per-track seed derived from
-`{seed, slug}`; it is a behaviour change to published audio, so it is not done
-unilaterally.
+Known fragility, now fixed: `publish` used to pass **one seed for the whole
+catalogue** (`src/cli/commands/publish.mjs`), so every track drew from the same
+stream. Adding a track to `src/publish/catalogue.mjs` therefore changed every
+*other* track's wording and invalidated their cached clips — which contradicted
+the "re-publishing at the same seed is a no-op" claim in `docs/publish-scope.md`.
+Each entry now draws with `trackSeed(baseSeed, slug)`, so a track's wording depends
+only on `--seed` and its own slug — see "Seeds are per track" in
+`docs/publish-scope.md` §5.
 
 ### Q3 — `--label` is spoken only; it never names a file
 

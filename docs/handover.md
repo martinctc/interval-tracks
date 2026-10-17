@@ -6,7 +6,7 @@ be picked up cold — no need to read the git history first.
 **Last updated:** publishing (phase A) implemented — `itm publish` renders the
 catalogue and assembles the `interval-tracks` static site from a `tracks.json`
 manifest; and the parked `dnb` level inversion was re-measured per bar and **did
-not reproduce**. 383 tests passing.
+not reproduce**. 387 tests passing.
 
 ---
 
@@ -129,12 +129,13 @@ resolution of the two open questions (V1 Release strategy, V3 dnb gate), is in
 
 - **P5 preset JSON files.** The plan asks for `presets/*.json`; presets are still
   hardcoded in `src/plan/presets.mjs`.
-- **Per-track publish seeds.** Q1 is resolved (wording is seeded per session, and
-  placement is per-rep deterministic — see `docs/decisions.md`), but resolving it
-  exposed a real fragility: `publish` gives the whole catalogue **one** seed, so
-  adding a track changes every other track's wording and busts the TTS cache,
-  contradicting `publish-scope.md`. Fix is a seed derived from `{seed, slug}`;
-  it changes published audio, so it wants a decision before it lands.
+
+Q1 is resolved (wording is seeded per session, placement is per-rep
+deterministic — see `docs/decisions.md`), and the fragility it exposed is fixed:
+each published track now draws with `trackSeed(baseSeed, slug)`, so adding a
+catalogue entry no longer re-words every other track or busts its cached clips.
+`--seed` is a base, and `tracks.json` records the derived per-track value, so the
+published audio differs from the first phase-A build.
 
 ### Deliberately parked
 
@@ -214,7 +215,7 @@ Full list in `AGENTS.md`. These are the ones that cost the most time:
 ## Reproducing a check
 
 ```bash
-npm test                                  # 383 passing
+npm test                                  # 387 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs publish --dry-run                # the site catalogue, no render
 node spike/p6-site.mjs dist                        # the published site, in a real browser

@@ -16,6 +16,7 @@ import {
   slugFor,
   structureLabel,
   trackEntry,
+  trackSeed,
 } from '../../src/publish/manifest.mjs';
 
 function build(preset, style) {
@@ -137,6 +138,50 @@ describe('trackEntry', () => {
     for (const entry of expandEntries().map((e) => trackEntry(build(e.preset, e.style)))) {
       expect(`${entry.title} ${entry.structure.label} ${entry.presetSummary}`).not.toMatch(banned);
     }
+  });
+});
+
+describe('trackSeed', () => {
+  it('is a pure function of the base seed and the slug', () => {
+    // This is the whole point. `selectPhrases` consumes one PRNG stream per
+    // workout, so a shared base seed made each track's wording depend on how many
+    // draws came before it in the catalogue — adding one entry re-worded the
+    // others and invalidated their cached clips. Depending only on the slug is
+    // what makes "re-publish at the same seed is a no-op" true.
+    expect(trackSeed(1, 'classic-hiit-45-15--techno')).toBe(trackSeed(1, 'classic-hiit-45-15--techno'));
+    expect(trackSeed(1, 'tabata-20-10--techno')).not.toBe(trackSeed(1, 'classic-hiit-45-15--techno'));
+    expect(trackSeed(2, 'tabata-20-10--techno')).not.toBe(trackSeed(1, 'tabata-20-10--techno'));
+  });
+
+  it('stays a positive int32, so it survives the seed schema and the manifest', () => {
+    for (const base of [1, 2, 99, 12345]) {
+      for (const entry of expandEntries({ matrix: true })) {
+        const seed = trackSeed(base, slugFor(entry.preset, entry.style));
+        expect(Number.isInteger(seed)).toBe(true);
+        expect(seed).toBeGreaterThan(0);
+        expect(seed).toBeLessThanOrEqual(2147483647);
+      }
+    }
+  });
+
+  it('gives every track in the catalogue, and in the matrix, its own seed', () => {
+    for (const matrix of [false, true]) {
+      const seeds = expandEntries({ matrix }).map((e) => trackSeed(1, slugFor(e.preset, e.style)));
+      expect(new Set(seeds).size).toBe(seeds.length);
+    }
+  });
+
+it('lands in the manifest as the seed that drew the wording', () => {
+    const slug = slugFor('classic-hiit-45-15', 'techno');
+    const spec = parseSpec({ ...defaultPreset('classic-hiit-45-15'), style: 'techno', seed: trackSeed(1, slug) });
+    const entry = trackEntry({
+      preset: 'classic-hiit-45-15',
+      style: 'techno',
+      kind: 'hiit',
+      spec,
+      timeline: buildTimeline(spec),
+    });
+    expect(entry.seed).toBe(trackSeed(1, slug));
   });
 });
 
