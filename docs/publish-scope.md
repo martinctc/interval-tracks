@@ -7,11 +7,11 @@ a rewrite of the engine — the CLI renders as it does today, and the site consu
 its output.
 
 **Status:** phase A implemented **and run end to end**. `itm publish`,
-`tracks.json` and the `site/` grid + player exist; the full 12-track catalogue has
-been rendered (108.9 MB, ~24 min) and verified in a real browser at full scale —
-12 cards, playback advancing, live phase readout, no console errors. A second run
-reused all 12 and left `tracks.json` byte-identical. This document remains the
-contract.
+`tracks.json` and the `site/` grid + player exist; the catalogue has been rendered
+end to end (11 tracks, 95.9 MB) and verified in a real browser at full scale —
+11 cards, playback advancing, live phase readout, no console errors. A second run
+reused every track and left `tracks.json` byte-identical. This document remains
+the contract.
 
 ## 1. Decisions locked
 
@@ -224,19 +224,27 @@ the product, not a nicety.
 
 ## 7. Content plan and gates
 
-The MVP catalogue is 12 tracks at a fixed seed (`src/publish/catalogue.mjs` is the
+The catalogue is 11 tracks at a fixed seed (`src/publish/catalogue.mjs` is the
 authority; the table is its shape):
 
 | | techno | house | dnb | house-chill | dark-dubstep-dnb |
 | --- | --- | --- | --- | --- | --- |
 | `classic-hiit-45-15` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `tabata-20-10` | ✓ | ✓ | | | |
-| `sprint-30-15` | | | ✓ | | |
-| `long-90-60` | ✓ | | | | |
+| `sprint-30-15` | ✓ | | ✓ | | |
+| `steady-30-30` | ✓ | ✓ | ✓ | | |
 | `bells-only-45-15` | ✓ (bells-only) | | | | |
 
-There is no `pyramid` or non-uniform preset yet — the model is uniform intervals
-only, and this catalogue does not change that.
+**Three interval shapes, and that is a decision rather than a default.** The
+catalogue is deliberately narrowed to 45/15, 30/15 and 30/30 — `tabata-20-10`
+(20/10) and `long-90-60` (90/60) were removed as shapes nobody asked for, and an
+interval workout with no rest was removed earlier. The point of a first public
+release is to learn which music people want to train to, and every extra shape is
+another thing to render, host and review that teaches nothing until the music
+itself is liked. Within that, 45/15 carries all five genres as the flagship, and
+30/15 puts techno and dnb side by side at the same shape so a listener answers
+"which of these do I want" rather than "is this genre any good". 30/30 is an even
+split: a different feel at the same tempo, which is a cheaper A/B than a
+different interval length.
 
 **No continuous track is published.** `emom-10-0` (10 × 60 s, no rest gap) was
 removed from both the presets and this catalogue: an interval workout with no rest
@@ -265,9 +273,10 @@ reading that averaged a loud bar into a quiet one. `dnb` is in the catalogue.
 
 ## 9. Phasing
 
-- **A — MVP.** *Done.* `itm publish` + `tracks.json`; the 12-track catalogue; card
-  grid, filters, mini player, phase readout, Media Session, wake lock. Verified in
-  a real browser. Not yet deployed to Pages.
+- **A — MVP.** *Built and rendered.* `itm publish` + `tracks.json`; an 11-track
+  catalogue across three interval shapes; card grid, filters, mini player, phase
+  readout, Media Session, wake lock. Verified in a real browser. Deployment to
+  Pages is the last step of A (§8).
 - **B — Polish.** Full preset × style matrix (`--matrix` exists; the curated
   default does not use it); PWA install + offline cache of the last track;
   URL-encoded filter state (shareable views); per-track cue visualisation.

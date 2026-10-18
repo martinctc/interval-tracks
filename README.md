@@ -154,13 +154,14 @@ must stay that way.
 | --- | --- |
 | `classic-hiit-45-15` | 12 × 45 s / 15 s |
 | `emom-45-15` | 10 × 45 s / 15 s |
-| `tabata-20-10` | 8 × 20 s / 10 s |
 | `sprint-30-15` | 8 × 30 s / 15 s |
-| `long-90-60` | 6 × 90 s / 60 s |
+| `steady-30-30` | 8 × 30 s / 30 s |
 | `bells-only-45-15` | 8 × 45 s / 15 s, no music |
 
-There is no no-rest preset: an interval workout with no rest is not an interval
-workout. `-R 0` still works for an ad-hoc continuous track.
+Three shapes are published — 45/15, 30/15 and 30/30. `20/10` and `90/60` were
+dropped as shapes nobody asked for, and there is no no-rest preset, because an
+interval workout with no rest is not an interval workout. `-R 0` still works for
+an ad-hoc continuous track, and any other `--work`/`--rest` pair is one flag away.
 
 All of them name `techno` for now, but `-s/--style` switches between five
 genres, each a genuinely distinct tune with its own key, mode, chord, tempo and
@@ -337,9 +338,9 @@ interpolated. `npm test` guards both.
 `src/music/styles/` and are currently set by measurement, not by ear.
 
 **A track is the wrong length**
-Every boundary must land on a bar line, so durations get rounded. `long-90-60`
-is exactly 14:40 because that is what 45 bars of work plus 30 of rest comes to
-at its snapped tempo. `--dry-run` shows the rounding.
+Every boundary must land on a bar line, so durations get rounded. `steady-30-30`
+is exactly 7:50 rather than a rounder number because that is what the snapped
+tempo makes the bars come to. `--dry-run` shows the rounding and the tempo.
 
 ## Layout
 

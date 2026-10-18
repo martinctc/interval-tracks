@@ -18,7 +18,7 @@ snap range and read as sluggish next to the dnb-family — now 144. 398 tests pa
 | P0 scaffolding, P1 plan/timeline, P2 content/TTS, P3 bells/mix | complete |
 | P4 Strudel music | complete and verified |
 | P5 polish | README done; preset JSON files not started |
-| P6 publishing (phase A) | complete: full 12-track render done, browser-verified at scale, idempotent |
+| P6 publishing (phase A) | code complete, catalogue rendered end to end (11 tracks) and browser-verified; **deploying to GitHub Pages next** |
 
 The prototype's definition of done is met: bells mark every work start, work end
 and interval midpoint, and the boundaries coincide with bar lines — a kick lands
@@ -108,10 +108,10 @@ Publishing (phase A) is done. `itm publish` renders preset × genre pairs from
 copies `site/` into `dist/`, and writes `dist/tracks.json` — the single contract
 the site reads. The site is vanilla HTML/CSS/JS: a card grid, filters, and a
 mini player whose WORK/REST readout is driven by the manifest's `segments`. The
-**full 12-track catalogue has now been rendered end to end** (108.9 MB, ~24 min)
-and verified in a real browser at full scale: 12 cards, playback advancing, live
-phase readout, no console errors. Re-publishing is idempotent (12/12 reused, 0
-re-rendered, `tracks.json` byte-identical with `--no-timestamp`). The full
+**whole catalogue has been rendered end to end** (11 tracks, 95.9 MB) and verified
+in a real browser at full scale: 11 cards, playback advancing, live phase readout,
+no console errors. Re-publishing is idempotent (every track reused, 0 re-rendered,
+`tracks.json` byte-identical with `--no-timestamp`). The full
 contract, plus the resolution of the two open questions (V1 Release strategy, V3
 dnb gate), is in
 `docs/publish-scope.md`.
