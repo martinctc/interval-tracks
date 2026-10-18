@@ -114,7 +114,8 @@ readout both derive from it.
   large, `cues` can move to `cues/<slug>.json`; `segments` stays inline.
 - **`structure.kind`/`continuous`** are the filter inputs. They are derived from
   the spec (`reps`, `work`, `rest`) plus a per-entry `structure` label, not
-  guessed at render time.
+  guessed at render time. `continuous` is `rest === 0`, which no published track
+  uses any more — see §7.
 - **`key` is derived, not stored.** The style modules carry `key` (a semitone)
   and `scale` (offsets) for the *generator*; the manifest turns those into a
   display label ("A minor", "D dorian") for the card. `bpm`/`snapped` come from
@@ -230,13 +231,19 @@ authority; the table is its shape):
 | --- | --- | --- | --- | --- | --- |
 | `classic-hiit-45-15` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `tabata-20-10` | ✓ | ✓ | | | |
-| `emom-10-0` | ✓ | | | | ✓ |
 | `sprint-30-15` | | | ✓ | | |
 | `long-90-60` | ✓ | | | | |
 | `bells-only-45-15` | ✓ (bells-only) | | | | |
 
 There is no `pyramid` or non-uniform preset yet — the model is uniform intervals
 only, and this catalogue does not change that.
+
+**No continuous track is published.** `emom-10-0` (10 × 60 s, no rest gap) was
+removed from both the presets and this catalogue: an interval workout with no rest
+is not an interval workout. The schema still accepts `rest: 0` for an ad-hoc
+`-R 0`, and `structure.continuous` stays in the contract so the site keeps
+rendering that case correctly — it is simply always `false` for a published
+track, which a test now asserts.
 
 **The `dnb` gate is lifted.** The parked bug where `dnb`'s rest measured louder
 than its work (0.241 vs 0.19) did not reproduce when re-measured per bar: work is

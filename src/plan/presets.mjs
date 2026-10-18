@@ -22,10 +22,10 @@ export const PRESETS = {
     summary: '10 rounds of 45s work / 15s rest, continuous',
     spec: { name: 'emom-45-15', reps: 10, work: 45, rest: 15, leadIn: 10, coolDown: 15, style: 'techno' },
   },
-  'emom-10-0': {
-    summary: '10 rounds of 60s, no rest gap',
-    spec: { name: 'emom-10-0', reps: 10, work: 60, rest: 0, leadIn: 10, coolDown: 15, style: 'techno' },
-  },
+  // `emom-10-0` (10 × 60s, no rest gap) was removed: an interval workout with no
+  // rest is not an interval workout. The schema still accepts `rest: 0` for an
+  // ad-hoc `-R 0` request, and the continuous code paths stay tested, but no
+  // preset ships one and the publish catalogue has no continuous track.
   'tabata-20-10': {
     summary: '8 rounds of 20s work / 10s rest',
     spec: { name: 'tabata-20-10', reps: 8, work: 20, rest: 10, leadIn: 5, coolDown: 15, style: 'techno' },

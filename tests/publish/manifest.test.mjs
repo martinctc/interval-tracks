@@ -58,6 +58,17 @@ describe('publish catalogue', () => {
   });
 });
 
+/**
+ * The continuous shape, built directly rather than from a preset: `emom-10-0`
+ * was removed from the catalogue because an interval workout with no rest is not
+ * an interval workout, but `rest: 0` is still a legal ad-hoc request and the
+ * manifest must describe it correctly.
+ */
+function continuous() {
+  const spec = parseSpec({ reps: 10, work: 60, rest: 0, style: 'techno' });
+  return { preset: 'ad-hoc', style: 'techno', kind: 'custom', spec, timeline: buildTimeline(spec) };
+}
+
 describe('structureLabel', () => {
   it('reads as a structure, never an exercise', () => {
     const { spec } = build('classic-hiit-45-15', 'techno');
@@ -65,8 +76,7 @@ describe('structureLabel', () => {
   });
 
   it('says "no rest" for the continuous shape', () => {
-    const { spec } = build('emom-10-0', 'techno');
-    expect(structureLabel(spec)).toBe('10 × 60s, no rest');
+    expect(structureLabel(continuous().spec)).toBe('10 × 60s, no rest');
   });
 
   it('handles a fractional interval exactly', () => {
@@ -117,11 +127,18 @@ describe('trackEntry', () => {
   });
 
   it('marks a continuous workout and drops the rest segments', () => {
-    const item = build('emom-10-0', 'techno');
-    const entry = trackEntry(item);
+    const entry = trackEntry(continuous());
     expect(entry.structure.continuous).toBe(true);
     expect(entry.structure.restSec).toBe(0);
     expect(entry.segments.some((s) => s.kind === 'rest')).toBe(false);
+  });
+
+  it('never ships a continuous track', () => {
+    // Nothing in the catalogue is a no-rest workout, so a published site never
+    // offers one (docs/publish-scope.md).
+    for (const entry of expandEntries().map((e) => trackEntry(build(e.preset, e.style)))) {
+      expect(entry.structure.continuous, entry.slug).toBe(false);
+    }
   });
 
   it('labels the bells-only track without a genre', () => {

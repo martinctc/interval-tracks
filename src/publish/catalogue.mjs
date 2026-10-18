@@ -32,13 +32,15 @@ export const ACCENTS = {
 };
 
 /**
- * Interval shape, for the filter chips. `emom` is the continuous case
- * (`rest === 0`), where the distinction is worth surfacing on the card.
+ * Interval shape, for the filter chips. `emom` is the shape where the round is
+ * the unit and the rest is short relative to the work.
+ *
+ * No entry is continuous (`rest === 0`): an interval workout with no rest is not
+ * an interval workout, so `emom-10-0` was removed from the catalogue.
  */
 const PRESET_KIND = {
   'classic-hiit-45-15': 'hiit',
   'emom-45-15': 'emom',
-  'emom-10-0': 'emom',
   'tabata-20-10': 'tabata',
   'sprint-30-15': 'sprint',
   'long-90-60': 'long',
@@ -66,8 +68,6 @@ export const PUBLISH_ENTRIES = [
   { preset: 'classic-hiit-45-15', style: 'dark-dubstep-dnb' },
   { preset: 'tabata-20-10', style: 'techno' },
   { preset: 'tabata-20-10', style: 'house' },
-  { preset: 'emom-10-0', style: 'techno' },
-  { preset: 'emom-10-0', style: 'dark-dubstep-dnb' },
   { preset: 'sprint-30-15', style: 'dnb' },
   { preset: 'long-90-60', style: 'techno' },
   { preset: 'bells-only-45-15', style: 'bells-only' },

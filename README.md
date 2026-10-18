@@ -154,11 +154,13 @@ must stay that way.
 | --- | --- |
 | `classic-hiit-45-15` | 12 × 45 s / 15 s |
 | `emom-45-15` | 10 × 45 s / 15 s |
-| `emom-10-0` | 10 × 60 s, no rest |
 | `tabata-20-10` | 8 × 20 s / 10 s |
 | `sprint-30-15` | 8 × 30 s / 15 s |
 | `long-90-60` | 6 × 90 s / 60 s |
 | `bells-only-45-15` | 8 × 45 s / 15 s, no music |
+
+There is no no-rest preset: an interval workout with no rest is not an interval
+workout. `-R 0` still works for an ad-hoc continuous track.
 
 All of them name `techno` for now, but `-s/--style` switches between five
 genres, each a genuinely distinct tune with its own key, mode, chord, tempo and
