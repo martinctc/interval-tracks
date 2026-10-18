@@ -194,16 +194,39 @@ site/
   styles.css
 ```
 
-**Cards** — responsive grid. Each card: title, genre chip, `structure.label`
-("12 × 45s / 15s"), duration, BPM, and a one-tap play button. An accent colour
-(from `accent`, defaulting per style) keeps scanning fast.
+**Cards** — responsive grid. The card is a scannable object, not a paragraph, so
+every fact appears **once**:
+
+| element | content |
+| --- | --- |
+| heading | the shape alone — `45/15`, from `structure.workSec` / `restSec` |
+| chip | the genre (`styleLabel`) |
+| meta line | `12 rounds · 12 min · 144 BPM · A minor`, dot-separated, unlabelled |
+| button | play |
+
+The manifest's own `title` ("12 × 45s / 15s — Techno") is a track's stable
+identity and stays in `tracks.json`, but nothing user-facing prints it verbatim:
+it carries the genre, which the chip already shows — which is also why the
+now-playing bar and the lock-screen metadata used to print the genre twice.
+`presetSummary` is likewise not rendered; it restated the heading in prose, so the
+round count and the interval each appeared twice per card. The seconds unit is
+stated once for the whole page, in the shape filter's label, rather than on all
+eleven cards. Bells-only omits tempo and key entirely, because it has no music
+engine: 120 is only the nominal bar length the cue arithmetic uses, and printing
+"120 BPM forced" read as a tempo someone had pinned.
+
+An accent colour (from `accent`, defaulting per style) keeps scanning fast. Five
+cards share the heading `45/15`, so each carries the genre in visually-hidden text
+for anyone not looking at the chip, and `spike/p6-site.mjs` asserts the grid
+renders no repeated fact — duplication cannot come back unnoticed. The shape
+filter is built from the shapes actually in the manifest, not from a table of
+preset names: it used to list `kind` values, which named training disciplines
+("HIIT", "Tabata", "Sprint") against D2.
 
 **Filters** — all over `tracks.json`, no backend:
-- duration bucket — under 10 / 10–20 / 20–30 / 30+ minutes
-- genre — from `style`
-- interval type — from `structure.kind` and the work/rest pair (45/15, 20/10,
-  30/15, 90/60, EMOM/continuous, bells-only)
-- music vs bells-only
+- length bucket — under 10 / 10–20 / 20+ minutes
+- genre — from `styleLabel`
+- work / rest — the shapes actually present, e.g. `30/15`, `30/30`, `45/15`
 - sort by duration or BPM
 
 **Mini player** — a sticky bottom bar: play/pause, seek, ±15 s, prev/next, title.

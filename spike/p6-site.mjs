@@ -8,7 +8,11 @@
  * start playback on a click, and drive the live WORK/REST readout from the
  * manifest's `segments`.
  *
- * usage: node spike/p6-site.mjs [distDir]      (default dist/)
+ * usage: node spike/p6-site.mjs [distDir] [--shot out.png]
+ *
+ * `--shot` writes a full-page PNG. Assertions on the DOM can tell you a card says
+ * the right words; they cannot tell you whether the result is legible or elegant,
+ * and this page is a design artefact as much as a functional one.
  *
  * Requires a prior `itm publish` (or a smaller `--catalog` publish). Prints a JSON
  * report and exits non-zero if any card or the player is missing.
@@ -18,7 +22,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const root = path.resolve(process.argv[2] ?? 'dist');
+const shotIndex = process.argv.indexOf('--shot');
+const shotPath = shotIndex === -1 ? null : process.argv[shotIndex + 1];
+const dirArgs = process.argv.slice(2).filter((a, i) => a !== '--shot' && i !== shotIndex + 1);
+const root = path.resolve(dirArgs[0] ?? 'dist');
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -54,10 +61,47 @@ page.on('console', (m) => {
 await page.goto(`http://localhost:${port}/`);
 await page.waitForSelector('.card', { timeout: 15000 });
 
+if (shotPath) {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.resolve(shotPath), fullPage: true });
+}
+
 const report = {
   cards: await page.locator('.card').count(),
   titles: await page.locator('.card .card-title').allTextContents(),
+  meta: await page.locator('.card .card-meta').allTextContents(),
+  filters: {
+    genre: await page.locator('#f-genre option').allTextContents(),
+    shape: await page.locator('#f-kind option').allTextContents(),
+  },
+  screenshot: null,
 };
+
+/*
+ * A card is a scannable object, not a paragraph: the same fact stated twice is a
+ * design defect that no test catches on its own. This reports what the grid
+ * actually renders rather than what the manifest holds, so a regression shows up
+ * as text on screen instead of as a design argument.
+ */
+report.repeats = await page.evaluate(() => {
+  const found = [];
+  for (const card of document.querySelectorAll('.card')) {
+    const text = card.innerText.replace(/\s+/g, ' ').trim();
+    const slug = card.dataset.slug;
+    const genre = card.querySelector('.chip')?.textContent.trim() ?? '';
+    const title = card.querySelector('.card-title')?.textContent.replace(/,\s.*$/, '').trim() ?? '';
+    // A genre printed more than once on one card.
+    const genreCount = text.split(genre).length - 1;
+    if (genreCount > 1) found.push(`${slug}: genre "${genre}" x${genreCount}`);
+    // The round count, or the shape, restated after the heading already gave them.
+    const lead = new RegExp(`^(?:${title}\\b[^0-9]*)?(\\d+)\\s*(?:rounds|×)`);
+    const restated = text.replace(title, '').match(lead);
+    if (restated && restated[1] !== title.split('/')[0]) {
+      found.push(`${slug}: round count restated (${restated[1]})`);
+    }
+  }
+  return found;
+});
 
 await page.locator('.card .card-play').first().click();
 await page.waitForTimeout(2000);
@@ -75,6 +119,12 @@ await browser.close();
 server.close();
 
 console.log(JSON.stringify(report, null, 2));
-if (report.cards === 0 || !report.playerShown || report.currentTime === 0 || errors.length) {
+if (
+  report.cards === 0 ||
+  !report.playerShown ||
+  report.currentTime === 0 ||
+  errors.length ||
+  report.repeats.length
+) {
   process.exitCode = 1;
 }
