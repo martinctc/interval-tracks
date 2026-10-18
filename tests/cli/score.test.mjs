@@ -42,7 +42,7 @@ describe('specFor', () => {
   });
 
   it('honours ad-hoc numbers over a preset', () => {
-    const spec = specFor(scoreCommand('--preset', 'long-90-60', '-r', '3', '-w', '30', '-R', '15'));
+    const spec = specFor(scoreCommand('--preset', 'sprint-30-15', '-r', '3', '-w', '30', '-R', '15'));
     expect(num(spec.reps)).toBe(3);
     expect(num(spec.work)).toBe(30);
     expect(num(spec.rest)).toBe(15);

@@ -134,8 +134,19 @@ describe('planSections', () => {
   });
 
   it('never produces a zero or negative run', () => {
-    for (const run of planSections(timelineFor('tabata-20-10'))) {
-      expect(run.bars).toBeGreaterThan(0);
+    // Swept across every preset rather than one fixture: this was written against
+    // `tabata-20-10`, whose 10s rest is the shortest and so the stress case for
+    // the build/chunking arithmetic. That preset is gone, and a single surviving
+    // fixture would quietly narrow what the test covers.
+    //
+    // `bells-only` is excluded because it has no arrangement at all: it never
+    // snaps a tempo, so its 5s lead-in is not a whole number of nominal bars and
+    // planSections throws. The render path skips music for it by the same
+    // reasoning (`wantsMusic`).
+    for (const preset of PRESET_NAMES.filter((n) => n !== 'bells-only-45-15')) {
+      for (const run of planSections(timelineFor(preset))) {
+        expect(run.bars, `${preset} ${run.kind}`).toBeGreaterThan(0);
+      }
     }
   });
 });

@@ -41,9 +41,8 @@ export const ACCENTS = {
 const PRESET_KIND = {
   'classic-hiit-45-15': 'hiit',
   'emom-45-15': 'emom',
-  'tabata-20-10': 'tabata',
   'sprint-30-15': 'sprint',
-  'long-90-60': 'long',
+  'steady-30-30': 'steady',
   'bells-only-45-15': 'bells',
 };
 
@@ -61,15 +60,23 @@ export function presetKind(name) {
  * been cleared.
  */
 export const PUBLISH_ENTRIES = [
+  // 45/15 carries all five genres: it is the flagship shape and the one worth
+  // judging a style by.
   { preset: 'classic-hiit-45-15', style: 'techno' },
   { preset: 'classic-hiit-45-15', style: 'house' },
   { preset: 'classic-hiit-45-15', style: 'dnb' },
   { preset: 'classic-hiit-45-15', style: 'house-chill' },
   { preset: 'classic-hiit-45-15', style: 'dark-dubstep-dnb' },
-  { preset: 'tabata-20-10', style: 'techno' },
-  { preset: 'tabata-20-10', style: 'house' },
+  // 30/15 pairs techno against dnb at the same shape, so a listener can answer
+  // "which of these do I actually want to train to?" rather than "is this genre
+  // any good?".
+  { preset: 'sprint-30-15', style: 'techno' },
   { preset: 'sprint-30-15', style: 'dnb' },
-  { preset: 'long-90-60', style: 'techno' },
+  // 30/30 is an even work/rest split: a different feel at the same tempo, which
+  // is a cheaper thing to A/B than a different interval length.
+  { preset: 'steady-30-30', style: 'techno' },
+  { preset: 'steady-30-30', style: 'house' },
+  { preset: 'steady-30-30', style: 'dnb' },
   { preset: 'bells-only-45-15', style: 'bells-only' },
 ];
 

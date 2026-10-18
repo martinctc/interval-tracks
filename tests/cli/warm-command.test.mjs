@@ -30,13 +30,13 @@ describe('warmCommandFor', () => {
    * advice was unusable for exactly the renders that most needed it.
    */
   it('never suggests a preset built from the output name', () => {
-    for (const args of [['-r', '2', '-w', '30', '-R', '15'], ['-r', '3'], ['--preset', 'tabata-20-10']]) {
+    for (const args of [['-r', '2', '-w', '30', '-R', '15'], ['-r', '3'], ['--preset', 'steady-30-30']]) {
       expect(warmCommandFor(renderCommand(...args)), args.join(' ')).not.toMatch(/--preset adhoc/);
     }
   });
 
   it('echoes the preset when one was given', () => {
-    expect(warmCommandFor(renderCommand('--preset', 'tabata-20-10'))).toBe('itm voices warm --preset tabata-20-10');
+    expect(warmCommandFor(renderCommand('--preset', 'steady-30-30'))).toBe('itm voices warm --preset steady-30-30');
   });
 
   /**

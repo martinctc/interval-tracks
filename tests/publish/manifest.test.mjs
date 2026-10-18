@@ -166,8 +166,8 @@ describe('trackSeed', () => {
     // others and invalidated their cached clips. Depending only on the slug is
     // what makes "re-publish at the same seed is a no-op" true.
     expect(trackSeed(1, 'classic-hiit-45-15--techno')).toBe(trackSeed(1, 'classic-hiit-45-15--techno'));
-    expect(trackSeed(1, 'tabata-20-10--techno')).not.toBe(trackSeed(1, 'classic-hiit-45-15--techno'));
-    expect(trackSeed(2, 'tabata-20-10--techno')).not.toBe(trackSeed(1, 'tabata-20-10--techno'));
+    expect(trackSeed(1, 'steady-30-30--techno')).not.toBe(trackSeed(1, 'classic-hiit-45-15--techno'));
+    expect(trackSeed(2, 'steady-30-30--techno')).not.toBe(trackSeed(1, 'steady-30-30--techno'));
   });
 
   it('stays a positive int32, so it survives the seed schema and the manifest', () => {

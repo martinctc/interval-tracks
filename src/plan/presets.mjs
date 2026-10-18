@@ -26,18 +26,18 @@ export const PRESETS = {
   // rest is not an interval workout. The schema still accepts `rest: 0` for an
   // ad-hoc `-R 0` request, and the continuous code paths stay tested, but no
   // preset ships one and the publish catalogue has no continuous track.
-  'tabata-20-10': {
-    summary: '8 rounds of 20s work / 10s rest',
-    spec: { name: 'tabata-20-10', reps: 8, work: 20, rest: 10, leadIn: 5, coolDown: 15, style: 'techno' },
-  },
   'sprint-30-15': {
     summary: '8 rounds of 30s work / 15s rest',
     spec: { name: 'sprint-30-15', reps: 8, work: 30, rest: 15, leadIn: 5, coolDown: 15, style: 'techno' },
   },
-  'long-90-60': {
-    summary: '6 rounds of 90s work / 60s rest',
-    spec: { name: 'long-90-60', reps: 6, work: 90, rest: 60, leadIn: 10, coolDown: 30, style: 'techno' },
+  'steady-30-30': {
+    summary: '8 rounds of 30s work / 30s rest',
+    spec: { name: 'steady-30-30', reps: 8, work: 30, rest: 30, leadIn: 5, coolDown: 15, style: 'techno' },
   },
+  // `tabata-20-10` and `long-90-60` were removed alongside the site launch: 20/10
+  // and 90/60 are not shapes anyone asked for, and carrying them meant rendering
+  // and reviewing tracks nobody was going to use. Both are one `--work`/`--rest`
+  // pair away for anyone who wants them back.
   'bells-only-45-15': {
     summary: 'bells and voice only, no music engine',
     spec: { name: 'bells-only-45-15', reps: 8, work: 45, rest: 15, leadIn: 5, coolDown: 15, style: 'bells-only' },

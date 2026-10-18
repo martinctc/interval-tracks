@@ -175,8 +175,10 @@ export function warmSpecFor(command) {
  *
  * `style` earns its place because a genre's BPM range can snap the timeline to a
  * different tempo, which moves the rests and so changes which of them qualify for
- * a line -- `tabata-20-10--house-chill` needs a clip that `tabata-20-10` alone does
- * not. The rest are harmless if omitted, which is why only this one bites.
+ * a line. Seven of the current preset x genre pairs need it --
+ * `sprint-30-15--dnb` draws a clip that `sprint-30-15` alone does not, because dnb
+ * snaps to 176 where the preset's default style snaps to 144. The rest are
+ * harmless if omitted, which is why only this one bites.
  */
 function applyTyped(command, base) {
   const opts = command.opts();
