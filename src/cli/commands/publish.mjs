@@ -26,6 +26,7 @@ import { log } from '../../util/logger.mjs';
 import { expandEntries, presetKind } from '../../publish/catalogue.mjs';
 import { buildManifest, keyLabel, slugFor, structureLabel, trackEntry, trackSeed } from '../../publish/manifest.mjs';
 import { renderAudio } from './render.mjs';
+import { writeCover } from '../../publish/cover-file.mjs';
 
 const DEFAULT_REPO = 'martinctc/interval-tracks';
 
@@ -65,6 +66,8 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
   await copySite(siteDir, outDir);
   const audioDir = path.join(outDir, 'audio');
   await ensureDir(audioDir);
+  const coversDir = path.join(outDir, 'covers');
+  await ensureDir(coversDir);
 
   const tracks = [];
   for (const item of planned) {
@@ -92,8 +95,17 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
       mime: 'audio/mpeg',
       sha256: sha256(await readFile(file)),
     };
-    tracks.push(trackEntry({ ...item, audio }));
-    log.info(`  ${reuse ? 'reuse ' : 'render'} ${slug}  ${formatClock(item.timeline.totalSec)}  ${formatBytes(bytes)}`);
+    const cover = await writeCover({
+      file,
+      outDir,
+      slug,
+      accent: item.spec.style?.accent || '#4cc9f0',
+      seed: item.spec.seed,
+      force: opts.force,
+    });
+    const coverInfo = cover ? { ...cover, url: assetUrl(baseUrl, cover.src) } : null;
+    tracks.push(trackEntry({ ...item, audio, cover: coverInfo }));
+    log.info(`  ${reuse ? 'reuse ' : 'render'} ${slug}  ${formatClock(item.timeline.totalSec)}  ${formatBytes(bytes)}${cover ? `  ${formatBytes(cover.bytes)} cover` : ''}`);
   }
 
   const manifest = buildManifest(tracks, {

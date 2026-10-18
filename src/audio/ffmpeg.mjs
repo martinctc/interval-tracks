@@ -41,15 +41,23 @@ export function ffmpegVersion() {
 /**
  * Run ffmpeg. Throws with stderr on failure, because a silent non-zero exit here
  * produces a corrupt MP3 that looks fine until someone tries to play it.
+ *
+ * `encoding: 'buffer'` returns stdout as a Buffer instead of a string, for the
+ * raw-PCM decodes that feed the spectrum analysis.
  */
-export function runFfmpeg(args, { label = 'ffmpeg' } = {}) {
+export function runFfmpeg(args, { label = 'ffmpeg', encoding = 'utf8' } = {}) {
   const bin = findFfmpeg();
   if (!bin) throw new Error('ffmpeg not found. Run "npm install" so ffmpeg-static can fetch its binary.');
 
-  const result = spawnSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync(bin, args, {
+    encoding: encoding === 'buffer' ? 'buffer' : encoding,
+    maxBuffer: 256 * 1024 * 1024,
+  });
   if (result.error) throw new Error(`${label} failed to start: ${result.error.message}`);
   if (result.status !== 0) {
-    const tail = String(result.stderr ?? '').trim().split('\n').slice(-8).join('\n');
+    const raw = result.stderr;
+    const text = Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw ?? '');
+    const tail = text.trim().split('\n').slice(-8).join('\n');
     throw new Error(`${label} exited ${result.status}:\n${tail}`);
   }
   return result;
@@ -91,4 +99,26 @@ export function decodeToWav({ input, output, sampleRate = 44100 }) {
     { label: 'wav decode' }
   );
   return output;
+}
+
+/**
+ * Decode to mono signed 16-bit PCM in memory, for analysis rather than playback.
+ *
+ * Decoding the whole track at 44.1 kHz to measure a 64-band spectrum would be
+ * ~650 MB for a 12-minute track; the analysis only needs enough rate to resolve
+ * 16 kHz, so `sampleRate` is deliberately low and `startSec`/`durationSec` can
+ * take a window instead of the whole file. Mono, because summing to mono before
+ * the transform halves the work and the cover is not trying to locate a sound in
+ * the stereo field.
+ */
+export function decodeToPcm({ input, sampleRate = 11025, startSec = null, durationSec = null }) {
+  const args = ['-hide_banner', '-nostdin', '-v', 'quiet'];
+  if (startSec !== null) args.push('-ss', String(startSec));
+  if (durationSec !== null) args.push('-t', String(durationSec));
+  args.push('-i', input, '-vn', '-ac', '1', '-ar', String(sampleRate), '-f', 's16le', 'pipe:1');
+
+  const result = runFfmpeg(args, { label: 'pcm decode', encoding: 'buffer' });
+  const pcm = result.stdout;
+  if (!Buffer.isBuffer(pcm) || pcm.length < 2) throw new Error(`pcm decode of ${input} produced no samples`);
+  return pcm;
 }

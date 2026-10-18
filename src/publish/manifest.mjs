@@ -93,7 +93,7 @@ export function trackSeed(baseSeed, slug) {
  * @param {object} input.timeline      from buildTimeline
  * @param {object} [input.audio]       { url, bytes, bitrate, mime, sha256 }
  */
-export function trackEntry({ preset, style, kind, spec, timeline, audio = null }) {
+export function trackEntry({ preset, style, kind, spec, timeline, audio = null, cover = null }) {
   const structure = structureLabel(spec);
   // The display label lives in the plan's STYLES, not on the music module — the
   // music module carries key/scale/tempo, the plan carries the human name.
@@ -123,6 +123,7 @@ export function trackEntry({ preset, style, kind, spec, timeline, audio = null }
     seed: spec.seed,
     label: spec.label,
     audio,
+    cover,
     segments: timeline.segments.map((s) => ({
       kind: s.kind,
       rep: s.rep,
