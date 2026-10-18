@@ -136,6 +136,18 @@ Consequences:
   best-effort and the render records `snapped: false` and warns.
 - Genre presets supply a *target* BPM that the snap algorithm searches near, not
   a fixed value.
+- **A style's range is the real constraint, and the target is only a preference.**
+  The arithmetic admits far fewer tempi than it looks: 45/15 has a greatest common
+  measure of 15 s, so every valid tempo is a multiple of 16 BPM. Techno's range
+  was 118–142, which contained exactly one of them — 128 — so every techno preset
+  was pinned to 128 or 120 whichever way the search fell, and it sounded sluggish
+  beside the dnb-family at 176. Widening it to 124–150 admits 144, a canonical
+  Detroit tempo, which every standard shape now selects *and* which aligns
+  lead-in and cool-down as well, so the tracks are fully on the grid for the first
+  time. The floor stays at 124 because shapes like 22.5/15 have 128 as their only
+  valid tempo: aligned beats fast. Where a range admits several tempi, the target
+  decides; where it admits one, that one is used even if it is far from the
+  target.
 
 ## D6 — Genres: techno, house, drum & bass, house-chill, dark dubstep/dnb
 
@@ -145,7 +157,7 @@ Styles in `src/music/styles/`. Target BPM ranges:
 
 | Style | Target BPM | Notes |
 | --- | --- | --- |
-| `techno` | 118–142 | four-on-the-floor, driving offbeat bass, builds during rest |
+| `techno` | 124–150 (target 140) | four-on-the-floor, driving offbeat bass, builds during rest |
 | `house` | 116–132 | four-on-the-floor, offbeat chord stabs, swung hats |
 | `dnb` | 165–182 | breakbeat, half-time feel, sub + reese bass |
 | `house-chill` | 166–182 | mellow rolling breakbeat, warm pad, soft sine sub |
@@ -261,7 +273,7 @@ out of scope.
 | Q1 | Encouragement deterministic per-rep, or shuffled per session under `--seed`? | **Resolved** — see Q1 below |
 | Q2 | Does the midpoint ping need its own timbre, or can it reuse the work-start bell? | Open — needs an ear (P3) |
 | Q3 | Should `--label` also drive the filename, or stay purely spoken? | **Resolved** — see Q3 below |
-| Q4 | Loudness target: `-14 LUFS` (streaming-safe) vs punchier `-9 LUFS` (workout, gym speakers)? | Open — needs an ear (P3) |
+| Q4 | Loudness target: `-14 LUFS` (streaming-safe) vs punchier `-9 LUFS` (workout, gym speakers)? | **Parked** — measured, and the level is not the problem (below) |
 
 ### Q1 — Placement is deterministic; wording is seeded per session
 
@@ -316,3 +328,26 @@ things pin it:
 So a label change re-renders the audio but does not rename it. The one gap worth
 noting: the site never displays `track.label` (`site/app.js` uses `styleLabel` and
 `structure.label`), so the intro says something the card does not show.
+
+### Q4 — Parked: the loudness target is not the problem
+
+**Parked deliberately, on a measurement plus an ear.** `ffmpeg`'s `loudnorm`
+analysis of the published catalogue:
+
+| track | integrated | true peak |
+| --- | --- | --- |
+| `classic-hiit-45-15--techno` | −15.96 LUFS | −1.35 dBTP |
+| `long-90-60--techno` | −16.05 LUFS | −1.28 dBTP |
+| `emom-10-0--techno` | −16.02 LUFS | −1.47 dBTP |
+| `bells-only-45-15--bells-only` | −13.72 LUFS | −1.94 dBTP |
+
+So nothing meets either candidate target, and the music sits 3–4 LU *below*
+−14 while the bells-only track sits just under it. Neither −14 (streaming) nor −9
+(gym punch) was adopted, because listening to the renders did not identify level
+as the thing making them feel wrong. **What did** was tempo: techno was pinned to
+120–128 BPM by its range and read as sluggish next to the dnb-family. That is
+fixed under D5, and Q4 stays parked until level is again the thing being noticed.
+
+Left recorded, not fixed: bells-only measures ~2.3 LU louder than the music
+tracks because it has no music bed to balance against. Worth revisiting if the
+site ever mixes the two in one view.

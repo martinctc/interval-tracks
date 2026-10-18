@@ -12,8 +12,10 @@ import { STYLES, NOMINAL_BPM } from './styles.mjs';
  *   all of them must be L = g / k for an integer k. Then each duration is a
  *   whole number of bars (q * k of them), and BPM = 240 / L = 240k / g.
  *
- * For work=45, rest=15 that gives g=15, L=15/8=1.875s, BPM=128, 24 bars of work
- * and 8 of rest.
+ *   For work=45, rest=15 that gives g=15, and every valid tempo is a multiple of
+ *   16: L=15/8=1.875s (k=8) is 128 BPM with 24 bars of work and 8 of rest, while
+ *   k=9 gives L=5/3s, 144 BPM, 27 bars. Which one is used depends on the style's
+ *   range and target, not on the arithmetic alone -- techno takes 144.
  *
  * BPM is a rational, not necessarily an integer: a fractional g can make 240k/g
  * non-integral, so all comparisons go through Rat.

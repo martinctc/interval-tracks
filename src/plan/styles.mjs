@@ -12,8 +12,20 @@
 export const STYLES = {
   techno: {
     label: 'Techno',
-    targetBpm: 128,
-    bpmRange: [118, 142],
+    // 140, in a range reaching 150 -- not 128. The bar-snap arithmetic admits only a
+    // few tempi: 45/15 forces a multiple of 16, and in the old 118-142 range
+    // exactly one of those was available, so every techno preset was pinned to 128
+    // or 120 whichever way the arithmetic fell -- audibly sluggish beside the
+    // dnb-family at 176. The standard shapes now select 144, a canonical Detroit
+    // tempo, and they align lead-in and cool-down as well, so the tracks sit fully
+    // on the bar grid for the first time.
+    //
+    // The floor stays at 124 because shapes like 22.5/15 have 128 as their *only*
+    // valid tempo, and aligned is worth more than fast: D5 is the guarantee, the
+    // target is only a preference. Keep this and src/music/styles/techno.mjs in
+    // step; a test does.
+    targetBpm: 140,
+    bpmRange: [124, 150],
     notes: 'four-on-the-floor, driving offbeat bass, builds during rest',
   },
   house: {

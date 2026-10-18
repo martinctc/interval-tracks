@@ -36,7 +36,7 @@ parked.
 Working commands:
 
 ```bash
-npm test                 # 395 passing
+npm test                 # 398 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs render --preset classic-hiit-45-15 --dry-run
 node bin/itm.mjs render --preset classic-hiit-45-15       # 12 min track in ~55 s

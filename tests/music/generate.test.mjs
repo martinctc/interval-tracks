@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseSpec } from '../../src/plan/schema.mjs';
 import { buildTimeline } from '../../src/plan/timeline.mjs';
 import { defaultPreset, PRESET_NAMES } from '../../src/plan/presets.mjs';
+import { STYLES } from '../../src/plan/styles.mjs';
 import { generateMusic, planSections, BUILD_BARS, VARY_EVERY_BARS, getStyle } from '../../src/music/generate.mjs';
 import { gridPattern, degreeToNote, chordNotes, euclid, MINOR, DORIAN, PHRYGIAN, db } from '../../src/music/styles/common.mjs';
 import { Rat } from '../../src/util/rational.mjs';
@@ -228,9 +229,12 @@ describe('generateMusic', () => {
   });
 
   it('reports the arrangement it will play', () => {
-    const music = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 });
+    const timeline = timelineFor('sprint-30-15');
+    const music = generateMusic(timeline, { samples: SAMPLES, seed: 1 });
     expect(music.style).toBe('techno');
-    expect(music.bpm).toBe('128');
+    // The tempo the plan derived, not a literal: a frozen number here turns every
+    // future range change into a failing test that looks like a regression.
+    expect(music.bpm).toBe(timeline.tempo.bpm.toString());
     expect(music.sections.some((s) => s.kind === 'work')).toBe(true);
   });
 
@@ -345,6 +349,24 @@ describe('getStyle', () => {
       expect(style.targetBpm, name).toBeGreaterThan(0);
       expect(style.bpmRange[0], name).toBeLessThan(style.targetBpm);
       expect(style.bpmRange[1], name).toBeGreaterThan(style.targetBpm);
+    }
+  });
+
+  /**
+   * The tempo metadata exists twice on purpose — src/plan/styles.mjs is the only
+   * music-side knowledge snap.mjs is allowed, and src/music/styles/ is where the
+   * arrangement lives — and nothing but this test keeps them together. Techno's
+   * two copies drifted once already: the plan copy said 128 while the music copy
+   * said 128 with a different range, and the snap search picked a tempo the
+   * arrangement had never been reasoned about.
+   */
+  it('agrees with the plan-side tempo metadata snap.mjs actually reads', () => {
+    for (const name of GENRES) {
+      const music = getStyle(name);
+      const plan = STYLES[name];
+      expect(plan, `${name} is missing from src/plan/styles.mjs`).toBeDefined();
+      expect(plan.targetBpm, `${name} targetBpm`).toBe(music.targetBpm);
+      expect(plan.bpmRange, `${name} bpmRange`).toEqual(music.bpmRange);
     }
   });
 });

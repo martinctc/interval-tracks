@@ -240,7 +240,9 @@ describe('bar alignment', () => {
   });
 
   it('applies the lead-in adjustment and warns about it', () => {
-    const tl = timelineFor({ reps: 4, work: 45, rest: 15, leadIn: 5, style: 'techno' });
+    // A 7s lead-in, because at the tempo techno now selects a 5s lead-in is
+    // already three whole bars and there is nothing left to adjust.
+    const tl = timelineFor({ reps: 4, work: 45, rest: 15, leadIn: 7, style: 'techno' });
     expect(tl.tempo.adjustments.length).toBeGreaterThan(0);
     expect(tl.diagnostics.some((d) => d.code === 'leadIn-adjusted-for-bars')).toBe(true);
     // The adjusted lead-in is what the timeline actually uses.

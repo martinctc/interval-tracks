@@ -32,8 +32,10 @@ const BASSLINES = [
 
 export const techno = {
   name: 'techno',
-  targetBpm: 128,
-  bpmRange: [118, 142],
+  // Must match targetBpm/bpmRange in src/plan/styles.mjs, which is what snap.mjs
+  // reads. A test asserts the two agree.
+  targetBpm: 140,
+  bpmRange: [124, 150],
   key: KEY,
   scale: SCALE,
   chordDegree: CHORD_DEGREE,
@@ -62,7 +64,7 @@ export const techno = {
       };
     }
 
-if (kind === 'build') {
+    if (kind === 'build') {
       // The last bars of a rest, ramping into the next drop.
       //
       // This used to sweep only the riser's lowpass, 600 -> 3000 Hz, and it moved

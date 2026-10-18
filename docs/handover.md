@@ -6,7 +6,8 @@ be picked up cold — no need to read the git history first.
 **Last updated:** publishing (phase A) run end to end — the full 12-track
 catalogue is rendered, browser-verified at scale and idempotent, and running it for
 real exposed **two dropped-flag bugs that had 9 of the 12 tracks shipping silent
-spoken lines** (`0ef196a`). 395 tests passing.
+spoken lines** (`0ef196a`). Then: **techno was tempo-pinned to 120-128 BPM** by its
+snap range and read as sluggish next to the dnb-family — now 144. 398 tests passing.
 
 ---
 
@@ -123,8 +124,8 @@ dnb gate), is in
 
 | | |
 | --- | --- |
-| **Q2** midpoint ping timbre | `docs/decisions.md` marks it "(ear)". Does the 1320 Hz double ping stay distinguishable from the boundary bells *while moving*? |
-| **Q4** loudness target | −14 LUFS (streaming-safe) vs −9 (punchier, better on a gym speaker). Music currently sits at RMS 0.164. |
+| **Q2** midpoint ping timbre | `docs/decisions.md` marks it "(ear)". Does the 1320 Hz double ping stay distinguishable from the boundary bells *while moving*? Judge on `bells-only-45-15--bells-only` — bells and pings with no music to mask it. |
+| ~~**Q4** loudness target~~ | **Parked.** Measured (`loudnorm`) and listened to; level was not what made the tracks feel wrong. Tempo was. See `docs/decisions.md` Q4. |
 | **Voice density** | 10 spoken clips across 12 rounds. Does round 2 feel like where the hand-holding should stop? `EARLY_ROUND_REPS` in `src/content/select.mjs` is the dial. |
 
 ### Not started
@@ -237,7 +238,7 @@ Full list in `AGENTS.md`. These are the ones that cost the most time:
 ## Reproducing a check
 
 ```bash
-npm test                                  # 395 passing
+npm test                                  # 398 passing
 node bin/itm.mjs preflight
 node bin/itm.mjs publish --dry-run                # the site catalogue, no render
 node spike/p6-site.mjs dist                        # the published site, in a real browser

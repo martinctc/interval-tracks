@@ -6,15 +6,44 @@ import { STYLES } from '../../src/plan/styles.mjs';
 const R = Rat.seconds;
 const snap = (o) => snapTempo({ leadIn: R(0), coolDown: R(0), bpmTolerance: 6, ...o });
 
+/**
+ * A snapped tempo is within the tolerance of the style target, unless the
+ * arithmetic left it no choice -- in which case a lone candidate is still used,
+ * because D5's guarantee (on the bar line) outranks the preference.
+ */
+function expectWithinTolerance(t, style) {
+  const bpm = t.bpm.toNumber();
+  const target = STYLES[style].targetBpm;
+  expect(Math.abs(bpm - target), `${bpm} vs ${style} target ${target}`).toBeLessThanOrEqual(6);
+}
+
 describe('snapTempo', () => {
-  it('finds the documented 45/15 case at exactly 128 BPM', () => {
+  /**
+   * The documented 45/15 case. The arithmetic is fixed — g=15, so every valid
+   * tempo is a multiple of 16 — but which multiple is used is the style's choice,
+   * so this asserts the *relationships* rather than one number. A test that froze
+   * "128" here is what let a tempo change look like a regression.
+   */
+  it('finds the documented 45/15 case and picks a tempo inside the style range', () => {
     const t = snap({ work: R(45), rest: R(15), style: 'techno' });
     expect(t.snapped).toBe(true);
+    const [min, max] = STYLES.techno.bpmRange;
+    expect(t.bpm.toNumber()).toBeGreaterThanOrEqual(min);
+    expect(t.bpm.toNumber()).toBeLessThanOrEqual(max);
+    expect(t.aligned).toBe(true);
+    // g = 15s, so every candidate is 240k/15 = 16k BPM.
+    expect(t.bpm.mul(R(15)).div(R(240)).isInteger()).toBe(true);
+    expect(t.workBars.toNumber()).toBe(t.restBars.toNumber() * 3);
+  });
+
+  it('still derives 128 BPM for 45/15 in a style whose range contains it', () => {
+    // house's range admits k=8, so the arithmetic in the header comment is
+    // directly observable there: a 15/8s bar, 24 bars of work, 8 of rest.
+    const t = snap({ work: R(45), rest: R(15), style: 'house' });
     expect(t.bpm.toString()).toBe('128');
     expect(t.barSeconds.toString()).toBe('15/8');
     expect(t.workBars.toNumber()).toBe(24);
     expect(t.restBars.toNumber()).toBe(8);
-    expect(t.aligned).toBe(true);
   });
 
   it('only ever returns tempos inside the style range', () => {
@@ -60,15 +89,30 @@ describe('snapTempo', () => {
     expect(t.snapped).toBe(true);
     expect(t.restBars).toBeNull();
     expect(t.aligned).toBe(true);
-    expect(t.bpm.toString()).toBe('128');
+    expectWithinTolerance(t, 'techno');
   });
 
   it('prefers a tempo near the style target', () => {
     const techno = snap({ work: R(45), rest: R(15), style: 'techno' });
     const dnb = snap({ work: R(45), rest: R(15), style: 'dnb' });
-    expect(Math.abs(techno.bpm.toNumber() - 128)).toBeLessThanOrEqual(6);
-    expect(Math.abs(dnb.bpm.toNumber() - 174)).toBeLessThanOrEqual(6);
+    expectWithinTolerance(techno, 'techno');
+    expectWithinTolerance(dnb, 'dnb');
     expect(techno.bpm.toNumber()).not.toBe(dnb.bpm.toNumber());
+  });
+
+  /**
+   * The tempo is a preference, but a usable one: no standard interval shape may
+   * come out materially slower than its style's target just because the search
+   * found something slower that also aligned.
+   */
+  it('does not let a standard shape fall far below its style target', () => {
+    for (const style of ['techno', 'house', 'dnb', 'house-chill', 'dark-dubstep-dnb']) {
+      for (const [w, r] of [['45', '15'], ['20', '10'], ['30', '15'], ['90', '60'], ['60', '30']]) {
+        const t = snap({ work: R(w), rest: R(r), style });
+        const shortfall = STYLES[style].targetBpm - t.bpm.toNumber();
+        expect(shortfall, `${style} ${w}/${r} came out ${t.bpm.toString()}`).toBeLessThanOrEqual(6);
+      }
+    }
   });
 
   it('aligns lead-in and cool-down when a tempo allows it, and says so', () => {
@@ -80,14 +124,16 @@ describe('snapTempo', () => {
   /**
    * A lead-in that is not a whole number of bars would shift every later
    * boundary off the grid, so it must be rounded and reported rather than
-   * silently accepted.
+   * silently accepted. The lead-in is 7s rather than 5s because at the tempo
+   * techno now selects a 5s lead-in happens to be three whole bars — the case
+   * would otherwise no longer exist to test.
    */
   it('rounds an incompatible lead-in to whole bars and reports it', () => {
-    const t = snap({ work: R(45), rest: R(15), leadIn: R(5), coolDown: R(15), style: 'techno' });
+    const t = snap({ work: R(45), rest: R(15), leadIn: R(7), coolDown: R(15), style: 'techno' });
     expect(t.snapped).toBe(true);
     expect(t.adjustments).toHaveLength(1);
     expect(t.adjustments[0].field).toBe('leadIn');
-    expect(t.adjustments[0].requested.toString()).toBe('5');
+    expect(t.adjustments[0].requested.toString()).toBe('7');
     expect(isWholeMultipleOf(t.leadIn, t.barSeconds)).toBe(true);
     expect(t.fullyAligned).toBe(true);
   });
@@ -97,17 +143,18 @@ describe('snapTempo', () => {
     // candidate look unaligned and made the search pick pool[0] instead of the
     // closest match.
     const t = snap({ work: R(45), rest: R(0), leadIn: R(0), coolDown: R(0), style: 'techno' });
-    expect(t.bpm.toString()).toBe('128');
+    expectWithinTolerance(t, 'techno');
     expect(t.adjustments).toEqual([]);
   });
 
   it('falls back with a clear reason when no tempo in range works', () => {
     const t = snap({ work: R(50), rest: R(7), style: 'techno' });
+    const [min, max] = STYLES.techno.bpmRange;
     expect(t.snapped).toBe(false);
     expect(t.aligned).toBe(false);
-    expect(t.reason).toMatch(/no tempo in 118-142 BPM/);
+    expect(t.reason).toMatch(new RegExp(`no tempo in ${min}-${max} BPM`));
     expect(t.reason).toMatch(/multiples of 240/);
-    expect(t.bpm.toString()).toBe('128');
+    expect(t.bpm.toString()).toBe(String(STYLES.techno.targetBpm));
   });
 
   it('does not snap for bells-only, which has no music engine', () => {
@@ -126,8 +173,13 @@ describe('snapTempo', () => {
   });
 
   it('handles fractional interval lengths exactly', () => {
+    // 22.5/15 has 128 BPM as its only valid tempo, which is why techno's range
+    // floor is 124 rather than 130: an aligned fractional workout is worth more
+    // than a fast one.
     const t = snap({ work: R('22.5'), rest: R(15), style: 'techno' });
+    expect(t.snapped).toBe(true);
     expect(t.aligned).toBe(true);
+    expect(t.bpm.toString()).toBe('128');
     expect(t.workBars.toNumber()).toBe(12);
     expect(t.restBars.toNumber()).toBe(8);
   });
