@@ -32,6 +32,7 @@ const TYPES = {
   '.css': 'text/css',
   '.json': 'application/json',
   '.mp3': 'audio/mpeg',
+  '.svg': 'image/svg+xml',
 };
 
 const server = http.createServer(async (req, res) => {
@@ -78,6 +79,31 @@ const report = {
 };
 
 /*
+ * A cover is only worth shipping if it actually decodes. Lazy loading means the
+ * images below the fold have not necessarily been fetched by the time the card
+ * count is read, so force them eager and wait before judging them.
+ */
+report.covers = await page.evaluate(async () => {
+  const imgs = [...document.querySelectorAll('.card .card-cover')];
+  await Promise.all(
+    imgs.map((img) => {
+      if (!img.complete) img.src = img.src;
+      return img.complete
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            img.addEventListener('load', resolve, { once: true });
+            img.addEventListener('error', resolve, { once: true });
+          });
+    }),
+  );
+  return {
+    images: imgs.length,
+    loaded: imgs.filter((img) => img.naturalWidth > 0).length,
+    failed: imgs.filter((img) => img.naturalWidth === 0).map((img) => img.getAttribute('src')),
+  };
+});
+
+/*
  * A card is a scannable object, not a paragraph: the same fact stated twice is a
  * design defect that no test catches on its own. This reports what the grid
  * actually renders rather than what the manifest holds, so a regression shows up
@@ -121,6 +147,8 @@ server.close();
 console.log(JSON.stringify(report, null, 2));
 if (
   report.cards === 0 ||
+  report.covers.images !== report.cards ||
+  report.covers.failed.length ||
   !report.playerShown ||
   report.currentTime === 0 ||
   errors.length ||
