@@ -8,6 +8,9 @@ out/
 # Generated publishing site
 dist/
 
+# Scratch space
+temp/
+
 # Kokoro model weights are cached inside node_modules/@huggingface/transformers
 # (~88 MB); covered by node_modules/ above.
 
