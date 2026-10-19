@@ -103,7 +103,10 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
       seed: item.spec.seed,
       force: opts.force,
     });
-    const coverInfo = cover ? { ...cover, url: assetUrl(baseUrl, cover.src) } : null;
+    // Covers ship with the site (dist/covers/), not with the audio on Releases,
+    // so the path is always site-relative. `assetUrl` is for MP3s only and would
+    // prefix "audio/" and append ".mp3" here.
+    const coverInfo = cover ? { ...cover, url: cover.src } : null;
     tracks.push(trackEntry({ ...item, audio, cover: coverInfo }));
     log.info(`  ${reuse ? 'reuse ' : 'render'} ${slug}  ${formatClock(item.timeline.totalSec)}  ${formatBytes(bytes)}${cover ? `  ${formatBytes(cover.bytes)} cover` : ''}`);
   }
