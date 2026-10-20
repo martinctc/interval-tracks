@@ -103,6 +103,11 @@ report.covers = await page.evaluate(async () => {
   };
 });
 
+report.coverBox = await page.evaluate(() => {
+  const box = document.querySelector('.card .card-cover')?.getBoundingClientRect();
+  return box ? { width: Math.round(box.width), height: Math.round(box.height) } : null;
+});
+
 /*
  * A card is a scannable object, not a paragraph: the same fact stated twice is a
  * design defect that no test catches on its own. This reports what the grid
@@ -130,7 +135,10 @@ report.repeats = await page.evaluate(() => {
 });
 
 await page.locator('.card .card-play').first().click();
-await page.waitForTimeout(2000);
+await page
+  .waitForFunction(() => document.getElementById('audio').currentTime > 0, null, { timeout: 20000 })
+  .catch(() => {});
+await page.waitForTimeout(500);
 
 Object.assign(report, {
   playerShown: !(await page.locator('#player').isHidden()),
@@ -149,6 +157,8 @@ if (
   report.cards === 0 ||
   report.covers.images !== report.cards ||
   report.covers.failed.length ||
+  !report.coverBox ||
+  report.coverBox.height > 160 ||
   !report.playerShown ||
   report.currentTime === 0 ||
   errors.length ||
