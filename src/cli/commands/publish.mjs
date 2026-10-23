@@ -23,10 +23,11 @@ import { ensureDir, exists, formatBytes, writeJson } from '../../util/fs.mjs';
 import { fromRoot } from '../../util/paths.mjs';
 import { sha256 } from '../../util/hash.mjs';
 import { log } from '../../util/logger.mjs';
-import { expandEntries, presetKind } from '../../publish/catalogue.mjs';
+import { expandEntries, presetKind, scoreFor } from '../../publish/catalogue.mjs';
 import { buildManifest, keyLabel, slugFor, structureLabel, trackEntry, trackSeed } from '../../publish/manifest.mjs';
 import { renderAudio } from './render.mjs';
 import { writeCover } from '../../publish/cover-file.mjs';
+import { scoreKey } from '../../music/score.mjs';
 
 const DEFAULT_REPO = 'martinctc/interval-tracks';
 
@@ -44,6 +45,15 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
 
   if (opts.matrix) log.warn(`  --matrix: ${entries.length} tracks. This is a long render; consider --dry-run first.`);
 
+  // A score file may declare the key it plays in, which the card shows. Read
+  // each one once, before the catalogue is planned.
+  const scoreTexts = new Map();
+  for (const entry of entries) {
+    if (!entry.score) continue;
+    const file = fromRoot(entry.score);
+    if (!scoreTexts.has(file)) scoreTexts.set(file, await readFile(file, 'utf8'));
+  }
+
   const planned = entries.map((entry) => {
     if (!getPreset(entry.preset)) throw new Error(`unknown preset "${entry.preset}"`);
     if (!STYLE_NAMES.includes(entry.style)) throw new Error(`unknown style "${entry.style}"`);
@@ -55,7 +65,16 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
       seed: trackSeed(baseSeed, slugFor(entry.preset, entry.style)),
       mix: { format: 'mp3', bitrateKbps: bitrate },
     });
-    return { ...entry, spec, timeline: buildTimeline(spec) };
+    // The score path is relative to the project root, so a publish from any
+    // working directory resolves the same file.
+    const scorePath = entry.score ? fromRoot(entry.score) : null;
+    return {
+      ...entry,
+      spec,
+      timeline: buildTimeline(spec),
+      scorePath,
+      key: scorePath ? scoreKey(scoreTexts.get(scorePath)) : null,
+    };
   });
 
   if (opts.dryRun) {
@@ -82,7 +101,9 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
         timeline: item.timeline,
         selection,
         presetName: item.preset,
-        opts: { out: file },
+        // A score file replaces the style's own arrangement for this genre, so
+        // the published track is the hand-written groove and not the generator's.
+        opts: { out: file, score: item.scorePath },
         warmHint: `itm voices warm --preset ${item.preset} --style ${item.style} --seed ${item.spec.seed}`,
       });
     }
@@ -102,13 +123,16 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
       accent: item.spec.style?.accent || '#4cc9f0',
       seed: item.spec.seed,
       force: opts.force,
+      audioHash: audio.sha256,
     });
     // Covers ship with the site (dist/covers/), not with the audio on Releases,
     // so the path is always site-relative. `assetUrl` is for MP3s only and would
     // prefix "audio/" and append ".mp3" here.
     const coverInfo = cover ? { ...cover, url: cover.src } : null;
-    tracks.push(trackEntry({ ...item, audio, cover: coverInfo }));
-    log.info(`  ${reuse ? 'reuse ' : 'render'} ${slug}  ${formatClock(item.timeline.totalSec)}  ${formatBytes(bytes)}${cover ? `  ${formatBytes(cover.bytes)} cover` : ''}`);
+    tracks.push(trackEntry({ ...item, audio, cover: coverInfo, key: item.key }));
+    log.info(
+      `  ${reuse ? 'reuse ' : 'render'} ${slug}  ${formatClock(item.timeline.totalSec)}  ${formatBytes(bytes)}${cover ? `  ${formatBytes(cover.bytes)} cover` : ''}${item.score ? `  score ${item.score}` : ''}`
+    );
   }
 
   const manifest = buildManifest(tracks, {
@@ -130,11 +154,17 @@ async function resolveEntries(opts) {
   const raw = JSON.parse(await readFile(opts.catalog, 'utf8'));
   const list = Array.isArray(raw) ? raw : raw.tracks;
   if (!Array.isArray(list)) throw new Error(`${opts.catalog} must be a JSON array of {preset, style} entries`);
-  return list.map((e) => ({
-    preset: e.preset,
-    style: e.style ?? 'techno',
-    kind: e.kind ?? presetKind(e.preset),
-  }));
+  return list.map((e) => {
+    const style = e.style ?? 'techno';
+    return {
+      preset: e.preset,
+      style,
+      kind: e.kind ?? presetKind(e.preset),
+      // An entry may name its own score file; otherwise the style's own score
+      // applies, so a custom catalogue still plays the hand-written groove.
+      score: e.score ?? scoreFor(style),
+    };
+  });
 }
 
 /**
@@ -175,13 +205,13 @@ function printCatalogue(planned, { outDir, bitrate, baseUrl, baseSeed }) {
   log.info(`  ${planned.length} tracks, ${bitrate} kbps, ${baseUrl ? `assets: ${baseUrl}` : 'assets: local (relative URLs)'}`);
   log.info(`  base seed ${baseSeed}; each track draws from its own, derived from its slug`);
   log.info('');
-  log.info(`    ${pad('slug', 38)}${pad('structure', 20)}${pad('style', 18)}${padL('dur', 10)}  ${padL('bpm', 5)}  ${padL('seed', 11)}  key`);
+  log.info(`    ${pad('slug', 38)}${pad('structure', 20)}${pad('style', 18)}${padL('dur', 10)}  ${padL('bpm', 5)}  ${padL('seed', 11)}  ${pad('key', 10)}  score`);
   for (const item of planned) {
     const { tempo } = item.timeline;
     log.info(
       `    ${pad(slugFor(item.preset, item.style), 38)}${pad(structureLabel(item.spec), 20)}` +
         `${pad(item.style, 18)}${padL(formatClock(item.timeline.totalSec), 10)}  ` +
-        `${padL(tempo.bpm.toString(), 5)}  ${padL(item.spec.seed, 11)}  ${keyLabel(item.style) ?? '—'}`
+        `${padL(tempo.bpm.toString(), 5)}  ${padL(item.spec.seed, 11)}  ${pad(item.key ?? keyLabel(item.style) ?? '—', 10)}  ${item.score ?? '—'}`
     );
   }
   log.info('');

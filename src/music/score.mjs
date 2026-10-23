@@ -20,10 +20,21 @@ import { getStyle, SECTION_KINDS, VARY_EVERY_BARS, planSections, sectionSource }
 
 export const SCORE_HEADER = `# itm music score - edit this and render it with: itm render --score <this file>
 #
-# One block per section kind. A block is any number of lines; they are joined
-# with a newline and used verbatim as that section's Strudel source. The blocks
-# are concatenated across the bars of the section and laid over the timeline, so
-# you are writing the music, not the arrangement code.
+# One block per section kind. A block is a phrase: one or more bars, written one
+# per group and separated by a line holding only "|". Each group is one bar
+# (one cycle) and the groups cycle across the section, so a two-bar groove
+# written as two groups plays bar 1, bar 2, bar 1, bar 2... The phrase restarts
+# at each run of the section, so the drop bar and the first work bar are bar 1.
+#
+# A line ending in "*" plays in every bar of the phrase - the drums, usually.
+# Every other line belongs to the group it is written in.
+#
+# A group is one cycle, so a line must fit in one bar. A pattern that spans more
+# than one cycle is frozen on its first cycle: note("<a1 g1>") plays a1 forever
+# and never reaches g1. Write the alternation as two groups instead.
+#
+# The blocks are laid over the timeline, so you are writing the music, not the
+# arrangement code.
 #
 # Kind meanings: intro before the first work, drop the first bar of work,
 # work every other work bar, relief rest, build the last bars of rest,
@@ -57,7 +68,11 @@ export const SCORE_HEADER = `# itm music score - edit this and render it with: i
 #   signature than the docs show. Check with itm render --dry-run before a full
 #   render if you use anything not listed above.
 #
-# A source may be several lines; each becomes its own layer.
+# A group may be several lines; each becomes its own layer.
+#
+# A score may also state the key it plays in, which the card then shows:
+#   # key: A minor
+#
 `;
 
 /**
@@ -106,43 +121,102 @@ function untemplate(source) {
 }
 
 /**
- * Parse a score file into a `{ [kind]: source }` map.
+ * Parse a score file into a `{ [kind]: string[] }` map.
  *
  * A missing block means "fall back to the style", so a score file can carry only
  * the sections you want to change. That is the common case: the arrangement is
  * mostly fine and one part needs replacing.
+ *
+ * Each block is a phrase of one or more bars. A line holding only `|` starts a
+ * new bar; the lines of a bar are its layers. A line ending in `*` is a shared
+ * layer: it is merged into every bar of the phrase, which is how a drum kit is
+ * written once and then varied per bar without repeating it.
+ *
+ * The result is one source per bar of the phrase, in order. The generator picks
+ * the bar for the bar it is laying out, so a two-bar phrase alternates.
  */
 export function parseScore(text) {
-  const sources = {};
+  /** @type {Map<string, string[][]>} kind -> groups -> lines */
+  const blocks = new Map();
   let current = null;
-  const lines = [];
+  let lines = [];
+
+  const flush = () => {
+    if (current) blocks.get(current).push(lines);
+    lines = [];
+  };
 
   for (const raw of String(text).split('\n')) {
     const line = raw.trimEnd();
     const open = /^\s*\[([a-z]+)\]\s*$/.exec(line);
     if (open) {
-      if (current) sources[current] = lines.join('\n');
+      flush();
       current = open[1];
-      lines.length = 0;
+      if (!blocks.has(current)) blocks.set(current, []);
       continue;
     }
     if (!current) continue;
     // Comments and blank lines are for the reader, not the renderer.
-    if (!line.trim() || line.trim().startsWith('#')) continue;
-    lines.push(line.trim());
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    // A bar separator: the next lines are the next bar of the phrase.
+    if (trimmed === '|') {
+      flush();
+      continue;
+    }
+    lines.push(trimmed);
   }
-  if (current) sources[current] = asSource(lines);
+  flush();
 
-  for (const kind of Object.keys(sources)) {
+  for (const kind of blocks.keys()) {
     if (!SECTION_KINDS.includes(kind)) {
       throw new Error(`score file has unknown section [${kind}]. Known: ${SECTION_KINDS.join(', ')}`);
     }
   }
+
+  const sources = {};
+  for (const [kind, groups] of blocks) {
+    // Shared layers are collected across the whole phrase first, so a shared
+    // line written in the last bar still reaches the first one.
+    const shared = [];
+    for (const group of groups) {
+      for (const line of group) {
+        if (isShared(line)) shared.push(stripShared(line));
+      }
+    }
+    sources[kind] = groups.map((group) => {
+      const own = group.filter((line) => !isShared(line));
+      return asSource([...shared, ...own]);
+    });
+  }
   return sources;
 }
 
+/** A trailing `*` marks a layer that plays in every bar of the phrase. */
+const SHARED = /^(.*\S)\s*\*$/;
+
+function isShared(line) {
+  return SHARED.test(line);
+}
+
+function stripShared(line) {
+  return line.replace(SHARED, '$1');
+}
+
 /**
- * Turn a block's lines into one expression.
+ * The key a score declares, for display.
+ *
+ * A hand-written score can play in a different key from its style - the house
+ * style is D dorian, and the house groove is written in A minor. The generator
+ * cannot know that from the music, so the score states it and the card shows it.
+ */
+export function scoreKey(text) {
+  const match = /^\s*#\s*key:\s*(.+?)\s*$/m.exec(String(text));
+  return match ? match[1] : null;
+}
+
+/**
+ * Turn a bar's lines into one expression.
  *
  * generateMusic wraps every section in `stack(...)` at the top level, so a block
  * of two lines joined by a newline becomes `stack(line1\nline2)` - a syntax error
@@ -150,8 +224,10 @@ export function parseScore(text) {
  * section. Layers have to be joined with commas instead.
  */
 function asSource(lines) {
-  if (lines.length === 1) return lines[0];
-  return `stack(${lines.join(', ')})`;
+  const usable = lines.filter(Boolean);
+  if (usable.length === 0) return 'silence';
+  if (usable.length === 1) return usable[0];
+  return `stack(${usable.join(', ')})`;
 }
 
 /**

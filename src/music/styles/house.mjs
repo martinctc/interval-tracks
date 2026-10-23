@@ -33,6 +33,10 @@ export const house = {
   key: KEY,
   scale: SCALE,
   chordDegree: CHORD_DEGREE,
+  // The 909 kick is the house signature here, and content/score.house writes
+  // s("TR909_bd*4"). The bank has to be declared on the style or the render
+  // never fetches those voices and the kick is silent.
+  banks: ['TR909'],
 
   section(kind, ctx) {
     const { barInSection, barsInSection, degree } = ctx;

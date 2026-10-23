@@ -1,8 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { parseSpec } from '../../src/plan/schema.mjs';
 import { buildTimeline } from '../../src/plan/timeline.mjs';
 import { defaultPreset } from '../../src/plan/presets.mjs';
 import { STYLE_NAMES } from '../../src/plan/styles.mjs';
+import { fromRoot } from '../../src/util/paths.mjs';
+import { parseScore, scoreKey } from '../../src/music/score.mjs';
+import { SECTION_KINDS } from '../../src/music/generate.mjs';
 import {
   BELLS_STYLE,
   MUSIC_STYLES,
@@ -55,6 +60,34 @@ describe('publish catalogue', () => {
     // Every matrix entry is unique too.
     const slugs = matrix.map((e) => slugFor(e.preset, e.style));
     expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it('gives every house track the hand-written score, and no other track one', () => {
+    // The score is keyed by style, so a house track plays the hand-written
+    // groove whatever its interval shape is.
+    for (const entry of expandEntries()) {
+      expect(entry.score, entry.slug).toBe(entry.style === 'house' ? 'content/score.house' : null);
+    }
+    // The matrix has to carry it too, or a full publish loses the groove.
+    for (const entry of expandEntries({ matrix: true })) {
+      expect(entry.score, entry.slug).toBe(entry.style === 'house' ? 'content/score.house' : null);
+    }
+  });
+});
+
+describe('the published score', () => {
+  it('exists, parses, and covers every section the timeline uses', async () => {
+    // A typo in the catalogue's score path would publish the style default
+    // instead of the written groove, and nothing else would say so.
+    const file = fromRoot('content', 'score.house');
+    expect(existsSync(file)).toBe(true);
+    const sources = parseScore(await readFile(file, 'utf8'));
+    for (const kind of SECTION_KINDS) expect(sources, kind).toHaveProperty(kind);
+  });
+
+  it('declares the key it plays in', async () => {
+    const text = await readFile(fromRoot('content', 'score.house'), 'utf8');
+    expect(scoreKey(text)).toBe('A minor');
   });
 });
 
@@ -147,6 +180,14 @@ describe('trackEntry', () => {
     expect(entry.styleLabel).toBe('Bells only');
     expect(entry.key).toBeNull();
     expect(entry.title).toContain('Bells only');
+  });
+
+  it('shows the key a hand-written score declares', () => {
+    // The house style is D dorian and the house groove is written in A minor,
+    // so the card has to say what the music actually is.
+    const item = build('classic-hiit-45-15', 'house');
+    expect(trackEntry(item).key).toBe('D dorian');
+    expect(trackEntry({ ...item, key: 'A minor' }).key).toBe('A minor');
   });
 
   it('never names a body part, movement or discipline', () => {

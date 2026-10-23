@@ -110,6 +110,8 @@ export function sectionSource(style, kind, ctx, sampleMap) {
  * @param {Record<string,string>} options.samples  sound id -> local filename
  * @param {number} [options.fromBar] inclusive
  * @param {number} [options.toBar]   exclusive
+ * @param {Record<string,string|string[]|Function>} [options.sources]
+ *        section kind -> source, or to a phrase of one source per bar
  * @returns {{ code: string, sections: Array, bars: number, style: string }}
  */
 export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, toBar = null, sources = null } = {}) {
@@ -167,7 +169,11 @@ export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, t
       // A hand-authored source wins outright. Its `barInSection` is what lets one
       // written section differ per bar without being rewritten per bar.
       const source = sources?.[run.kind] ?? sectionSource(style, run.kind, ctx, samples);
-      if (source) bars.push(typeof source === 'function' ? source(ctx) : source);
+      const resolved = resolveSource(source, ctx);
+      // A bar that resolves to nothing still has to occupy a cycle, or every
+      // later bar in the track shifts by one and the music drifts off the
+      // timeline's boundaries.
+      bars.push(resolved || 'silence');
     }
   }
   const chunks = bars;
@@ -209,3 +215,23 @@ export function generateMusic(timeline, { samples = {}, seed = 1, fromBar = 0, t
 }
 
 export { SECTION_KINDS, Rat };
+
+/**
+ * Resolve one bar's source.
+ *
+ * Three shapes are accepted, because a score file is text but the generator is
+ * also used directly by the tests and the renderer:
+ *   - a string: the same bar every time.
+ *   - a function of the bar context: the bar is written out per bar.
+ *   - an array of strings: a phrase. The bars cycle, and the phrase restarts
+ *     at each run of the section, so a drop bar is always the phrase's first
+ *     bar.
+ */
+function resolveSource(source, ctx) {
+  if (typeof source === 'function') return source(ctx);
+  if (Array.isArray(source)) {
+    if (!source.length) return null;
+    return source[ctx.barInSection % source.length];
+  }
+  return source;
+}

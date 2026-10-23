@@ -1,0 +1,119 @@
+# itm music score - edit this and render it with: itm render --score <this file>
+#
+# One block per section kind. A block is a phrase: one or more bars, written one
+# per group and separated by a line holding only "|". Each group is one bar
+# (one cycle) and the groups cycle across the section, so a two-bar groove
+# written as two groups plays bar 1, bar 2, bar 1, bar 2... The phrase restarts
+# at each run of the section, so the drop bar and the first work bar are bar 1.
+#
+# A line ending in "*" plays in every bar of the phrase - the drums, usually.
+# Every other line belongs to the group it is written in.
+#
+# A group is one cycle, so a line must fit in one bar. A pattern that spans more
+# than one cycle is frozen on its first cycle: note("<a1 g1>") plays a1 forever
+# and never reaches g1. Write the alternation as two groups instead.
+#
+# The blocks are laid over the timeline, so you are writing the music, not the
+# arrangement code.
+#
+# Kind meanings: intro before the first work, drop the first bar of work,
+# work every other work bar, relief rest, build the last bars of rest,
+# outro the cool-down tail.
+#
+# Vocabulary, each line below verified to parse and render in this harness:
+#   samples   bd cp hh oh rim perc        the dirt pack; declared for you
+#             bank("TR909") switches the drums to the 909 kit - declare the bank
+#             on a style (see banks in src/music/styles/*.mjs); a score file cannot
+#             fetch one, so only banks the style already resolves will sound
+#   waves     sine sawtooth square triangle supersaw pulse noise
+#   melody    note("c3 e3 g3")   n("0 2 4").scale("c4:minor")   chord("<Cmin7>")
+#             note("c3 e3").add(12)        transpose; .root() does not exist
+#   rhythm    euclid(3,8)  .ply(2)  .off(1/8, x => x.fast(2))
+#             sometimesBy(0.3, x => x.fast(2))   seq([...])  slowcat(...)
+#   filters   .lpf(hz) .hpf(hz) .bpf(hz) .resonance(n) .lpenv(n)
+#   envelope  .attack(s) .decay(s) .sustain(v) .release(s)
+#   space     .room(0..1) .pan(0..1) .gain(v) .shape(0..1) .speed(n)
+#   fx        .distort(n) .delay(0..1) .delaytime(s) .delayfeedback(0..1)
+#             .tremolo(n) .vowel("<a e i>")
+#
+# Three traps, all measured:
+#   gain takes a linear multiplier, so write db(-12) for -12 dB. A negative
+#   number there is a 12x amplification: it clips and gets louder, not quieter.
+#   .off() and sometimesBy() take a function. .off(1/8, x => x.fast(2)), not
+#   .off(1/8, x.fast(2)) - the second form fails with "t is not a function".
+#   .crush() .coarse() .chorus() .roomsize() parse but do nothing in this
+#   engine, and .voicing() renders silence. .shape() and .distort() raise the
+#   level a lot, so a driven part can clip: check with spike/p4-levels.mjs.
+#   arp() and .cutoff() are not usable here; superimpose() needs a different
+#   signature than the docs show. Check with itm render --dry-run before a full
+#   render if you use anything not listed above.
+#
+# A group may be several lines; each becomes its own layer.
+
+# House: deep and melodic. A minor over a TR-909 kick, the dirt hats and rim.
+#
+# key: A minor
+#
+# The groove is a two-bar phrase. Bar 1 sits on A minor (Am7 over an A bass),
+# bar 2 on G minor (Fmaj7 over a G bass), and the phrase plays them in turn
+# through the section. The drums do not change between them, so they are
+# written once and marked with * to say "this layer plays in every bar".
+
+[intro]
+  s("hh*16").gain("[0.08 0.12]*4").pan("[0.35 0.65]*4") *
+  s("~ perc ~ ~ ~ ~ perc ~").gain(0.12).pan(0.7).room(0.2) *
+  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.3).lpf(sine.range(700,2200)).gain(0.09).room(0.35)
+|
+  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.3).lpf(sine.range(700,2200)).gain(0.09).room(0.35)
+
+# build - the last bars of a rest, ramping into the next work interval
+[build]
+  s("hh*16").gain("[0.15 0.22]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.16).room(0.15) *
+  note("a1").s("sawtooth").decay(0.22).lpf(500).lpq(4).gain(0.32)
+
+# work - every other bar of a work interval
+[work]
+  s("TR909_bd*4").gain(0.52).room(0.05) *
+  s("~ rim ~ rim").gain(0.33).room(0.25) *
+  s("hh*16").gain("[0.13 0.20]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.18).room(0.15) *
+  s("~ perc ~ ~ ~ ~ perc ~").gain(0.16).pan(0.7).room(0.2) *
+  note("a1 ~ a1 ~ c2 ~ a1 ~ a1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.42)
+  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.16).room(0.35)
+  note("~ ~ [e5 ~ g5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.09).room(0.45) *
+|
+  note("g1 ~ g1 ~ a1 ~ e1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.42)
+  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.16).room(0.35)
+
+# drop - the first bar of a work interval. It is the G bar of the phrase, so the
+# two-bar groove alternates straight through the interval boundary.
+[drop]
+  s("TR909_bd*4").gain(0.6).room(0.05) *
+  s("~ rim ~ rim").gain(0.33).room(0.25) *
+  s("hh*16").gain("[0.13 0.20]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.18).room(0.15) *
+  s("~ perc ~ ~ ~ ~ perc ~").gain(0.16).pan(0.7).room(0.2) *
+  note("g1 ~ g1 ~ a1 ~ e1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.42)
+  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.16).room(0.35)
+  note("~ ~ [e5 ~ g5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.09).room(0.45) *
+  s("oh ~ ~ ~ ~ ~ ~ ~").gain(0.15).room(0.3)
+
+# relief - during rest
+[relief]
+  s("~ rim ~ rim").gain(0.28).room(0.25) *
+  s("hh*16").gain("[0.10 0.16]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.15).room(0.15) *
+  s("~ perc ~ ~ ~ ~ perc ~").gain(0.15).pan(0.7).room(0.2) *
+  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.15).room(0.35)
+|
+  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.15).room(0.35)
+  note("~ ~ [e5 ~ g5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.08).room(0.45)
+
+# outro - the cool-down tail
+[outro]
+  s("TR909_bd*4").gain(0.34).lpf(700).room(0.05) *
+  s("~ hh ~ hh ~ hh ~ hh").gain(0.11).pan(0.55) *
+  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.35).lpf(700).gain(0.08).room(0.35)
+|
+  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(700).gain(0.08).room(0.35)

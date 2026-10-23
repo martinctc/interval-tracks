@@ -5,16 +5,18 @@
  * boundary averaged a loud build with quiet work. Bars are the unit that
  * actually matters, because that is what a section change lands on.
  *
- * usage: node spike/p4-levels.mjs [reps] [work] [rest] [style]
+ * usage: node spike/p4-levels.mjs [reps] [work] [rest] [style] [score file]
  */
+import { readFile } from 'node:fs/promises';
 import { parseSpec } from '../src/plan/schema.mjs';
 import { buildTimeline } from '../src/plan/timeline.mjs';
 import { generateMusic, getStyle } from '../src/music/generate.mjs';
+import { parseScore } from '../src/music/score.mjs';
 import { MusicRenderer } from '../src/music/render.mjs';
 import { resolveDrumSamples } from '../src/audio/dirt.mjs';
 import { rms, writeWavFile } from '../src/audio/dsp.mjs';
 
-const [reps = '2', work = '45', rest = '15', styleName = 'techno'] = process.argv.slice(2);
+const [reps = '2', work = '45', rest = '15', styleName = 'techno', scoreFile = ''] = process.argv.slice(2);
 
 const spec = parseSpec({ reps: Number(reps), work: Number(work), rest: Number(rest), style: styleName, leadIn: 0 });
 const timeline = buildTimeline(spec);
@@ -22,13 +24,16 @@ const timeline = buildTimeline(spec);
 // the style declares, so a `.bank("TR909")` style measures its real drums.
 const drums = await resolveDrumSamples({ banks: getStyle(styleName).banks ?? [] });
 const samples = drums.map;
-const plan = generateMusic(timeline, { samples, seed: spec.seed });
+// A score file replaces the style's own arrangement, so the levels it produces
+// are the levels the published track will have.
+const sources = scoreFile ? parseScore(await readFile(scoreFile, 'utf8')) : null;
+const plan = generateMusic(timeline, { samples, seed: spec.seed, sources });
 
 const renderer = await new MusicRenderer({ publicDir: drums.dir }).start();
 let buf;
 try {
   const r = await renderer.render({
-    codeFor: ({ fromBar, toBar }) => generateMusic(timeline, { samples, seed: spec.seed, fromBar, toBar }).code,
+    codeFor: ({ fromBar, toBar }) => generateMusic(timeline, { samples, seed: spec.seed, fromBar, toBar, sources }).code,
     bpm: timeline.tempo.bpm,
     barSeconds: timeline.tempo.barSeconds,
     totalSec: timeline.totalSec,

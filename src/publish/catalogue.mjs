@@ -81,6 +81,19 @@ export const PUBLISH_ENTRIES = [
 ];
 
 /**
+ * Hand-written scores, by style.
+ *
+ * `content/score.<style>` replaces a style's own arrangement with something a
+ * person wrote. It is keyed by style so every track of that genre gets the same
+ * music - a house track that changes its groove from one interval shape to the
+ * next is two different tracks - and a style with no entry keeps the generator's
+ * arrangement.
+ */
+export const STYLE_SCORES = {
+  house: 'content/score.house',
+};
+
+/**
  * Expand the requested set into `{ preset, style, kind }` entries.
  *
  * `matrix` is the full preset × genre grid and is deliberately opt-in: it is the
@@ -89,17 +102,22 @@ export const PUBLISH_ENTRIES = [
  */
 export function expandEntries({ matrix = false } = {}) {
   if (!matrix) {
-    return PUBLISH_ENTRIES.map((e) => ({ ...e, kind: presetKind(e.preset) }));
+    return PUBLISH_ENTRIES.map((e) => ({ ...e, kind: presetKind(e.preset), score: scoreFor(e.style) }));
   }
   const out = [];
   for (const name of Object.keys(PRESETS)) {
     if (PRESETS[name].spec.style === BELLS_STYLE) {
-      out.push({ preset: name, style: BELLS_STYLE, kind: presetKind(name) });
+      out.push({ preset: name, style: BELLS_STYLE, kind: presetKind(name), score: null });
       continue;
     }
     for (const style of MUSIC_STYLES) {
-      out.push({ preset: name, style, kind: presetKind(name) });
+      out.push({ preset: name, style, kind: presetKind(name), score: scoreFor(style) });
     }
   }
   return out;
+}
+
+/** The score file for a style, or null when the style keeps its own arrangement. */
+export function scoreFor(style) {
+  return STYLE_SCORES[style] ?? null;
 }

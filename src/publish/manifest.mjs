@@ -93,7 +93,7 @@ export function trackSeed(baseSeed, slug) {
  * @param {object} input.timeline      from buildTimeline
  * @param {object} [input.audio]       { url, bytes, bitrate, mime, sha256 }
  */
-export function trackEntry({ preset, style, kind, spec, timeline, audio = null, cover = null }) {
+export function trackEntry({ preset, style, kind, spec, timeline, audio = null, cover = null, key = null }) {
   const structure = structureLabel(spec);
   // The display label lives in the plan's STYLES, not on the music module — the
   // music module carries key/scale/tempo, the plan carries the human name.
@@ -118,7 +118,9 @@ export function trackEntry({ preset, style, kind, spec, timeline, audio = null, 
     styleLabel,
     bpm: round3(timeline.tempo.bpm.toNumber()),
     snapped: Boolean(timeline.tempo.snapped),
-    key: keyLabel(style),
+    // A hand-written score can play in another key from its style, and it says
+    // so in the file. The card shows what the music actually is.
+    key: key ?? keyLabel(style),
     music: spec.drums === 'synth' ? 'synth' : 'dirt',
     seed: spec.seed,
     label: spec.label,
