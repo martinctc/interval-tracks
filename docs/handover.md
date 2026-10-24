@@ -3,6 +3,10 @@
 Where this is, what is outstanding, and what is deliberately not done. Written to
 be picked up cold — no need to read the git history first.
 
+**To *do* something** (start the Strudel editor, edit a genre's music, audition it,
+publish/deploy to the site), use **`docs/runbook.md`** — copy-paste recipes, no
+source reading required.
+
 **Last updated:** publishing (phase A) run end to end — the full 12-track
 catalogue is rendered, browser-verified at scale and idempotent, and running it for
 real exposed **two dropped-flag bugs that had 9 of the 12 tracks shipping silent

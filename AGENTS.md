@@ -17,7 +17,8 @@ parked.
 
 | Path | Status |
 | --- | --- |
-| `docs/handover.md` | **Start here.** State, open items, and the bugs that cost the most time |
+| `docs/handover.md` | **Start here to understand.** State, open items, and the bugs that cost the most time |
+| `docs/runbook.md` | **Start here to *do*.** Copy-paste recipes: the Strudel editor, editing a score, auditioning, publishing/deploying |
 | `docs/decisions.md` | Binding constraints D1–D9, open questions Q1–Q4 |
 | `docs/execution-plan.md` | Phases P0–P6 with exit criteria |
 | `docs/p0-findings.md` | Measured Strudel behaviour; **read before touching `src/music/`** |
@@ -32,6 +33,7 @@ parked.
 | `src/publish/` | Publish catalogue + `tracks.json` manifest (pure, no rendering) |
 | `site/` | The static site (vanilla HTML/CSS/JS) consumed from `tracks.json` |
 | `spike/` | Measurement scripts behind the comments in the code |
+| `spike/editor.mjs` | Mini Strudel live-coding editor — **gitignored, local-only**. Run `node spike/editor.mjs`; it opens a Chromium window. See `docs/runbook.md` §1 |
 
 Working commands:
 
@@ -46,6 +48,7 @@ node bin/itm.mjs voices warm --preset classic-hiit-45-15
 node bin/itm.mjs audition                                 # judge cues, drums, voices by ear
 node bin/itm.mjs publish --dry-run                        # list the site catalogue, render nothing
 node bin/itm.mjs publish                                  # render + assemble dist/
+node spike/editor.mjs                                    # mini Strudel live editor (local-only; opens Chromium)
 node spike/p4-levels.mjs 2 45 15 techno --bars           # per-bar level by section
 node spike/p4-align.mjs out/x.mp3 45 128                  # kick vs bell, in ms
 ```

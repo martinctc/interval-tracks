@@ -1,0 +1,139 @@
+# Runbook
+
+Task recipes. Command-first, copy-paste, each one verified. Written so an agent
+with little context can do the common jobs without reading the source.
+
+Windows shell notes are at the end — some of these commands assume them.
+
+---
+
+## 1. Live-code the music (the mini Strudel editor)
+
+```bash
+node spike/editor.mjs
+```
+
+Starts Vite with `root: spike/editor` and the resolved drum-kit directory as
+`publicDir`, injects the `samples({...})` map, and **opens a Chromium window
+automatically** (Playwright, `headless: false`). Edit, press Play, hear it.
+
+- **This is the only supported way to open the editor.** Do **not** serve
+  `spike/editor/index.html` with `python -m http.server` or open it over
+  `file://`: the page does `import { ... } from '@strudel/web'`, and a bare
+  specifier will not resolve — the page loads but **Play does nothing** (only a
+  console error: *"Failed to resolve module specifier"*). Vite in this launcher
+  is what makes the import resolve.
+- **`spike/editor.mjs` and `spike/editor/` are gitignored and local-only.** A
+  fresh clone does not have the editor. If it is missing, there is nothing to
+  run — do not try to recreate it from the `spike/harness/` page.
+- Editor syntax differs from a score file: comments are `//` or `/* */` (**`#`
+  is a parse error**), `$:` prefixes a layer (`samples()` is injected for you).
+  Use sample ids (`bd cp hh oh rim perc TR909_bd …`), never filenames.
+
+## 2. Write or edit a genre's music
+
+- `content/score.<style>` is a section score: one block per
+  `[intro] [drop] [work] [build] [relief] [outro]`.
+- **One group = one bar.** Lines inside a group are layers (merged into
+  `stack(...)`). A line holding only `|` starts the next bar. A trailing `*`
+  makes that line play in **every** bar of the phrase.
+- **`<>` alternation inside a single bar is FROZEN to its first alternative**
+  (measured; see the header of `src/music/score.mjs`). To make movement survive,
+  write a **two-bar phrase** separated by `|`. This is the single most common
+  mistake: an in-bar `<>` looks like it alternates but only ever plays one value.
+- `[drop]` is exactly 1 bar (the first work bar); `[work]` is the rest, so a
+  phrase there repeats and restarts at each run of the section.
+- A style only uses a score if `STYLE_SCORES` in `src/publish/catalogue.mjs`
+  maps it (currently only `house: 'content/score.house'`). A score may declare
+  its key for the card on its own comment line: `# key: A minor`.
+- Inspect the result without rendering: `node bin/itm.mjs render --preset
+  <preset> --style <style> --dry-run`.
+
+## 3. Audition a score (never touches `dist/`)
+
+```bash
+node bin/itm.mjs render --preset classic-hiit-45-15 --style house \
+  --score content/score.house -o out/house-audition.mp3
+```
+
+The music is seed-independent when a score overrides every section; the
+**spoken lines are not** (they draw from the per-track seed).
+
+## 4. Publish an updated track to the public site
+
+Topology: `martinctc/interval-tracks`, branch **`main`** = the deployed Pages
+site (`index.html`, `app.js`, `styles.css`, `tracks.json`, `covers/`,
+`.github/workflows/deploy.yml`). Audio lives on **GitHub Releases**; `tracks.json`
+points at immutable per-publish tags. `gh` is authenticated — check with
+`gh auth status`.
+
+**a. Warm the voice cache for the published (derived) seed.** A publish never
+synthesises: a missing clip renders as **silence**.
+
+```bash
+node bin/itm.mjs publish --dry-run        # read the per-track `seed` column
+node bin/itm.mjs voices warm --preset <preset> --style <style> --seed <seed>
+```
+
+**b. Re-render only what changed.** ⚠️ `publish` **reuses any existing
+`dist/audio/<slug>.mp3`**, so it will silently ship the old audio unless the file
+is removed first (or `--force` is passed):
+
+```bash
+Remove-Item dist/audio/<slug>.mp3        # the tracks you actually changed
+node bin/itm.mjs publish --assets releases \
+  --base-url https://github.com/martinctc/interval-tracks/releases/download/tracks-<YYYYMMDD>
+```
+
+**c. Upload the audio to a new immutable Release tag** (the whole catalogue, since
+every URL points at the new tag):
+
+```bash
+gh release create tracks-<YYYYMMDD> (Get-ChildItem dist/audio/*.mp3).FullName `
+  --repo martinctc/interval-tracks --title "tracks-<YYYYMMDD>" --notes "..."
+```
+
+**d. Update the site files** (`tracks.json` + `covers/`; `index.html`,
+`app.js`, `styles.css` are copied from `site/` and usually unchanged), commit,
+and push `main`. Pages deploys automatically.
+
+```bash
+gh repo clone martinctc/interval-tracks temp/site -- --branch main --depth 1
+Copy-Item dist/tracks.json temp/site/tracks.json -Force
+Copy-Item dist/covers/*.svg temp/site/covers/ -Force
+git -C temp/site -c user.name=martinctc -c user.email=martinctc@users.noreply.github.com `
+  commit -am "publish: <what changed>"
+git -C temp/site push origin main
+```
+
+**e. Verify the deploy and the live manifest:**
+
+```bash
+gh run list --repo martinctc/interval-tracks --limit 1     # or: gh run watch <id>
+# then fetch https://martinctc.github.io/interval-tracks/tracks.json
+```
+
+## 5. Change which tracks are published
+
+`src/publish/catalogue.mjs` — `PUBLISH_ENTRIES` (preset × style pairs),
+`STYLE_SCORES`, `ACCENTS`, `MUSIC_STYLES`. `node bin/itm.mjs publish --dry-run`
+prints the resolved catalogue, including each track's score and derived seed.
+
+---
+
+## Windows shell notes (PowerShell 5.1)
+
+These cost real time; the environment is Windows.
+
+- **`&&` is a parse error.** Use `;` or separate tool calls. Never chain with `&&`.
+- **No `head` / `tail` / `grep` / `which`.** Use `Select-Object -First N`,
+  `Select-String`, `Get-Command`.
+- **`curl` is an alias for `Invoke-WebRequest`** and takes different flags. For a
+  HEAD request: `Invoke-WebRequest -Uri <url> -Method Head -UseBasicParsing`.
+- **`>` writes UTF-16.** Comparing a `git show ... > file` output to a real file
+  gives false mismatches. Do byte/text comparisons in Node, not the shell.
+- **A nonzero exit does not mean failure.** Git and gh print progress/notes to
+  stderr, which PowerShell surfaces as an error (and a code-1 exit). Read the
+  actual result line before concluding a command failed.
+- **Never edit source with `Set-Content`** — it adds a BOM and mangles UTF-8
+  (em dashes). Use the `edit`/`write` tools.
