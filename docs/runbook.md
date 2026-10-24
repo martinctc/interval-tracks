@@ -9,26 +9,35 @@ Windows shell notes are at the end — some of these commands assume them.
 
 ## 1. Live-code the music (the mini Strudel editor)
 
-```bash
-node spike/editor.mjs
+The editor is a **separate local repo**, checked out next to the maker:
+
+```
+Misc Main/
+  interval-track-maker/    <- this repo (the generator)
+  interval-track-editor/   <- the editor
+  interval-tracks/         <- the published site
 ```
 
-Starts Vite with `root: spike/editor` and the resolved drum-kit directory as
-`publicDir`, injects the `samples({...})` map, and **opens a Chromium window
-automatically** (Playwright, `headless: false`). Edit, press Play, hear it.
+```bash
+cd ../interval-track-editor
+npm start                  # or: node start.mjs  (opens Chromium automatically)
+```
 
-- **This is the only supported way to open the editor.** Do **not** serve
-  `spike/editor/index.html` with `python -m http.server` or open it over
-  `file://`: the page does `import { ... } from '@strudel/web'`, and a bare
-  specifier will not resolve — the page loads but **Play does nothing** (only a
-  console error: *"Failed to resolve module specifier"*). Vite in this launcher
-  is what makes the import resolve.
-- **`spike/editor.mjs` and `spike/editor/` are gitignored and local-only.** A
-  fresh clone does not have the editor. If it is missing, there is nothing to
-  run — do not try to recreate it from the `spike/harness/` page.
-- Editor syntax differs from a score file: comments are `//` or `/* */` (**`#`
-  is a parse error**), `$:` prefixes a layer (`samples()` is injected for you).
-  Use sample ids (`bd cp hh oh rim perc TR909_bd …`), never filenames.
+It serves its `editor/` page on Vite with the maker's resolved drum-kit directory
+as `publicDir`, injects the `samples({...})` map, and **opens a visible Chromium
+window** (Playwright, `headless: false`). Edit, press Play, hear it. The maker is
+resolved as `../interval-track-maker`; set `ITM_MAKER` to point it elsewhere.
+
+- **This is the only supported way to open the editor.** Do **not** serve the
+  page with `python -m http.server` or open it over `file://`: it imports
+  `@strudel/web` by bare specifier, which will not resolve — the page loads but
+  **Play does nothing** (console: *"Failed to resolve module specifier"*).
+- The editor is **not in this repo** and is not published. If
+  `../interval-track-editor` is missing, there is nothing here to run — do not
+  try to recreate it from the `spike/harness/` page.
+- Editor syntax differs from a score file: comments are `//` or `/* */` (**`#` is
+  a parse error**), `$:` prefixes a layer. Use sample ids (`bd cp hh oh rim perc
+  TR909_bd …`), never filenames.
 
 ## 2. Write or edit a genre's music
 
@@ -94,16 +103,16 @@ gh release create tracks-<YYYYMMDD> (Get-ChildItem dist/audio/*.mp3).FullName `
 ```
 
 **d. Update the site files** (`tracks.json` + `covers/`; `index.html`,
-`app.js`, `styles.css` are copied from `site/` and usually unchanged), commit,
-and push `main`. Pages deploys automatically.
+`app.js`, `styles.css` are copied from `site/` and usually unchanged) into the
+site clone at `../interval-tracks`, commit, and push `main`. Pages deploys
+automatically.
 
 ```bash
-gh repo clone martinctc/interval-tracks temp/site -- --branch main --depth 1
-Copy-Item dist/tracks.json temp/site/tracks.json -Force
-Copy-Item dist/covers/*.svg temp/site/covers/ -Force
-git -C temp/site -c user.name=martinctc -c user.email=martinctc@users.noreply.github.com `
-  commit -am "publish: <what changed>"
-git -C temp/site push origin main
+git -C ../interval-tracks pull --ff-only
+Copy-Item dist/tracks.json ../interval-tracks/tracks.json -Force
+Copy-Item dist/covers/*.svg ../interval-tracks/covers/ -Force
+git -C ../interval-tracks commit -am "publish: <what changed>"
+git -C ../interval-tracks push origin main
 ```
 
 **e. Verify the deploy and the live manifest:**

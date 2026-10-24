@@ -9,6 +9,14 @@ A CLI that generates interval-workout audio tracks from code: programmatically
 generated techno/house/DnB music, bell and ping cues marking interval
 boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 
+**Layout — three repos side by side, only one published:**
+
+| Folder | What it is | Remote |
+| --- | --- | --- |
+| `interval-track-maker` | this repo — the generator | none (local-only) |
+| `interval-track-editor` | the mini Strudel live-coding editor | none (local-only) |
+| `interval-tracks` | the published Pages site (`index.html` + `tracks.json` + `covers/`) | `martinctc/interval-tracks` |
+
 ## Current state
 
 **P0–P4 complete. P5 partly done. Publishing (phase A) implemented.** Read
@@ -33,7 +41,7 @@ parked.
 | `src/publish/` | Publish catalogue + `tracks.json` manifest (pure, no rendering) |
 | `site/` | The static site (vanilla HTML/CSS/JS) consumed from `tracks.json` |
 | `spike/` | Measurement scripts behind the comments in the code |
-| `spike/editor.mjs` | Mini Strudel live-coding editor — **gitignored, local-only**. Run `node spike/editor.mjs`; it opens a Chromium window. See `docs/runbook.md` §1 |
+| `../interval-track-editor` | Mini Strudel live-coding editor — **a separate local repo beside this one** (`npm start` opens Chromium). Not published. See `docs/runbook.md` §1 |
 
 Working commands:
 
@@ -48,7 +56,7 @@ node bin/itm.mjs voices warm --preset classic-hiit-45-15
 node bin/itm.mjs audition                                 # judge cues, drums, voices by ear
 node bin/itm.mjs publish --dry-run                        # list the site catalogue, render nothing
 node bin/itm.mjs publish                                  # render + assemble dist/
-node spike/editor.mjs                                    # mini Strudel live editor (local-only; opens Chromium)
+node spike/editor.mjs                                    # (moved out) see ../interval-track-editor
 node spike/p4-levels.mjs 2 45 15 techno --bars           # per-bar level by section
 node spike/p4-align.mjs out/x.mp3 45 128                  # kick vs bell, in ms
 ```

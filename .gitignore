@@ -11,10 +11,6 @@ dist/
 # Scratch space
 temp/
 
-# Local editor harness for auditioning scores (not a measurement script)
-spike/editor.mjs
-spike/editor/
-
 # Kokoro model weights are cached inside node_modules/@huggingface/transformers
 # (~88 MB); covered by node_modules/ above.
 
