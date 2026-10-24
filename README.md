@@ -15,6 +15,25 @@ node bin/itm.mjs render --preset classic-hiit-45-15
 `preflight` checks everything the render path needs and says which piece is
 missing. Run it first on a new machine.
 
+## Related repos
+
+This project is **three repos**, sitting side by side. Only the last is published.
+
+| repo | what it is | published |
+| --- | --- | --- |
+| `interval-track-maker` | **this repo** — the generator: music, speech, mix, `itm render` / `itm publish` | no |
+| `interval-track-editor` | a mini Strudel editor for live-coding a groove by ear before it becomes a score | no |
+| `interval-tracks` | the published website (`index.html` + `tracks.json` + `covers/`) | **yes** |
+
+Switch repo when the task changes layer:
+
+- **Live-editing a groove by ear** → `../interval-track-editor` (`npm start`; see
+  `docs/runbook.md` §1). The score it helps you write lands back here as
+  `content/score.<style>`.
+- **The website itself** → the deployed files live in `../interval-tracks`, but
+  you normally change them only by running `itm publish` here and pushing the
+  site repo (`docs/runbook.md` §4).
+
 ## Why the setup step exists
 
 npm 11 blocks install scripts by default. Without `npm approve-scripts`, Vite
