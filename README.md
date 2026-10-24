@@ -13,10 +13,18 @@ npm start                         # -> opens a Chromium window with the editor
 as `publicDir`, injects the same `samples({...})` map `itm render` uses, and opens
 a visible Chromium page running `@strudel/web` in live mode.
 
-## It needs the maker repo
+## Related repos
 
-The drum kit and sample map come from **interval-track-maker**, which must be
-checked out **next to this repo**:
+This project is **three repos**, sitting side by side. Only the last is published.
+
+| repo | what it is | published |
+| --- | --- | --- |
+| `interval-track-maker` | the generator — owns the music, speech, mix, and `itm publish` | no |
+| `interval-track-editor` | **this repo** — live-code a groove by ear, then write it into a score | no |
+| `interval-tracks` | the published website | **yes** |
+
+**This editor needs the maker repo checked out next to it**, because the drum kit
+and sample map come straight from the maker's `src/audio/dirt.mjs`:
 
 ```
 Misc Main/
@@ -30,6 +38,10 @@ If the maker lives elsewhere, point at it:
 ```bash
 ITM_MAKER=/path/to/interval-track-maker npm start
 ```
+
+When you have a loop you like, **switch to `interval-track-maker`** and write it
+into `content/score.<style>` (see that repo's `docs/runbook.md` §2) — this repo
+never renders or publishes anything.
 
 ## Editor notes
 
