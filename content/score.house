@@ -49,71 +49,75 @@
 #   render if you use anything not listed above.
 #
 # A group may be several lines; each becomes its own layer.
-
-# House: deep and melodic. A minor over a TR-909 kick, the dirt hats and rim.
+#
+# This is a deep, melodic house groove around 122 BPM: steady TR909 kick,
+# off-beat chord stabs in Am7 / Fmaj7 movement, a sparse rim-only groove,
+# and a high sparkle lead keeping it warm.
 #
 # key: A minor
-#
-# The groove is a two-bar phrase. Bar 1 sits on A minor (Am7 over an A bass),
-# bar 2 on G minor (Fmaj7 over a G bass), and the phrase plays them in turn
-# through the section. The drums do not change between them, so they are
-# written once and marked with * to say "this layer plays in every bar".
 
+# Intro — quiet opener over a sparse rim, leading into the work interval
 [intro]
-  s("hh*16").gain("[0.08 0.12]*4").pan("[0.35 0.65]*4") *
-  s("~ perc ~ ~ ~ ~ perc ~").gain(0.12).pan(0.7).room(0.2) *
-  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.3).lpf(sine.range(700,2200)).gain(0.09).room(0.35)
+  s("hh*8").gain("[0.10 0.18]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.25).room(0.15) *
+  s("~ rim ~ ~ ~ ~ rim ~").gain(0.22).pan(0.7).room(0.2) *
+  note("<[a3 c4 e4 g4] ~ ~ ~ [a3 c4 e4 g4]>").s("sawtooth").attack(0.01).decay(0.3).lpf(sine.range(700,2200)).gain(0.22).room(0.35)
 |
-  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.3).lpf(sine.range(700,2200)).gain(0.09).room(0.35)
+  note("<[f3 a3 c4 e4] ~ ~ ~ [f3 a3 c4 e4]>").s("sawtooth").attack(0.01).decay(0.3).lpf(sine.range(700,2200)).gain(0.20).room(0.35)
 
-# build - the last bars of a rest, ramping into the next work interval
-[build]
-  s("hh*16").gain("[0.15 0.22]*4").pan("[0.35 0.65]*4") *
-  s("~ oh ~ ~ ~ oh ~ ~").gain(0.16).room(0.15) *
-  note("a1").s("sawtooth").decay(0.22).lpf(500).lpq(4).gain(0.32)
-
-# work - every other bar of a work interval
-[work]
-  s("TR909_bd*4").gain(0.52).room(0.05) *
-  s("~ rim ~ rim").gain(0.33).room(0.25) *
-  s("hh*16").gain("[0.13 0.20]*4").pan("[0.35 0.65]*4") *
-  s("~ oh ~ ~ ~ oh ~ ~").gain(0.18).room(0.15) *
-  s("~ perc ~ ~ ~ ~ perc ~").gain(0.16).pan(0.7).room(0.2) *
-  note("a1 ~ a1 ~ c2 ~ a1 ~ a1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.42)
-  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.16).room(0.35)
-  note("~ ~ [e5 ~ g5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.09).room(0.45) *
-|
-  note("g1 ~ g1 ~ a1 ~ e1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.42)
-  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.16).room(0.35)
-
-# drop - the first bar of a work interval. It is the G bar of the phrase, so the
-# two-bar groove alternates straight through the interval boundary.
+# Drop — first bar of work: the G / Fmaj7 bar of the phrase, so the two-bar
+# groove alternates straight through the interval boundary (work starts on A).
 [drop]
-  s("TR909_bd*4").gain(0.6).room(0.05) *
-  s("~ rim ~ rim").gain(0.33).room(0.25) *
-  s("hh*16").gain("[0.13 0.20]*4").pan("[0.35 0.65]*4") *
-  s("~ oh ~ ~ ~ oh ~ ~").gain(0.18).room(0.15) *
-  s("~ perc ~ ~ ~ ~ perc ~").gain(0.16).pan(0.7).room(0.2) *
-  note("g1 ~ g1 ~ a1 ~ e1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.42)
-  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.16).room(0.35)
-  note("~ ~ [e5 ~ g5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.09).room(0.45) *
-  s("oh ~ ~ ~ ~ ~ ~ ~").gain(0.15).room(0.3)
+  s("TR909_bd*4").gain(0.85).room(0.05)
+  s("~ rim ~ rim").gain(0.45).room(0.25)
+  s("hh*8").gain("[0.18 0.28]*4").pan("[0.35 0.65]*4")
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.25).room(0.15)
+  s("~ rim ~ ~ ~ ~ rim ~").gain(0.22).pan(0.7).room(0.2)
+  note("g1 ~ g1 ~ a1 ~ e1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.55)
+  note("[f3 a3 c4 e4] ~ ~ ~ [f3 a3 c4 e4] ~ ~ ~").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700, 2200).slow(8)).gain(0.22).room(0.35)
+  note("~ ~ [e5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.12).room(0.45)
 
-# relief - during rest
+# Work — a two-bar phrase: bar 1 is the A minor bar, bar 2 the G / Fmaj7 bar, so
+# Am7 -> Fmaj7 actually sounds instead of freezing on its first alternative. The
+# drums, percussion and sparkle are one layer shared by both bars (the trailing *)
+# so the kit is written once; only the bass and chords change from bar to bar.
+[work]
+  s("TR909_bd*4").gain(0.85).room(0.05) *
+  s("~ rim ~ rim").gain(0.45).room(0.25) *
+  s("hh*8").gain("[0.18 0.28]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.25).room(0.15) *
+  s("~ rim ~ ~ ~ ~ rim ~").gain(0.22).pan(0.7).room(0.2) *
+  note("~ ~ [e5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.12).room(0.45) *
+  note("a1 ~ a1 ~ c2 ~ a1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.55)
+  note("[a3 c4 e4 g4] ~ ~ ~ [a3 c4 e4 g4] ~ ~ ~").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700, 2200).slow(8)).gain(0.22).room(0.35)
+|
+  note("g1 ~ g1 ~ a1 ~ e1 ~").s("sawtooth").decay(0.22).lpf(420).lpq(4).gain(0.55)
+  note("[f3 a3 c4 e4] ~ ~ ~ [f3 a3 c4 e4] ~ ~ ~").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700, 2200).slow(8)).gain(0.22).room(0.35)
+
+# Build — last bars of a rest, ramping into the next work interval
+[build]
+  s("hh*8").gain("[0.22 0.32]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.28).room(0.15) *
+  s("~ rim ~ rim").gain(0.30).room(0.25) *
+  note("a1").s("sawtooth").decay(0.4).lpf(600).lpq(4).gain(0.52)
+
+# Relief — during rest, groove keeps rolling, sub drops
 [relief]
+  s("hh*8").gain("[0.12 0.18]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.20).room(0.15) *
   s("~ rim ~ rim").gain(0.28).room(0.25) *
-  s("hh*16").gain("[0.10 0.16]*4").pan("[0.35 0.65]*4") *
-  s("~ oh ~ ~ ~ oh ~ ~").gain(0.15).room(0.15) *
-  s("~ perc ~ ~ ~ ~ perc ~").gain(0.15).pan(0.7).room(0.2) *
-  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.15).room(0.35)
+  s("~ cp ~ cp").gain(0.30).room(0.2) *
+  note("<[a3 c4 e4 g4] ~ ~ ~ [a3 c4 e4 g4]>").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.20).room(0.35)
 |
-  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.15).room(0.35)
-  note("~ ~ [e5 ~ g5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.08).room(0.45)
+  note("<[f3 a3 c4 e4] ~ ~ ~ [f3 a3 c4 e4] ~ ~ ~>").s("sawtooth").attack(0.01).decay(0.35).lpf(sine.range(700,2200)).gain(0.18).room(0.35)
+  note("~ ~ [e5 ~ g5] ~ ~ ~ [c5 ~ e5] ~").s("triangle").decay(0.15).lpf(3000).gain(0.12).room(0.45)
 
-# outro - the cool-down tail
+# Outro — cool-down tail, fade out
 [outro]
-  s("TR909_bd*4").gain(0.34).lpf(700).room(0.05) *
-  s("~ hh ~ hh ~ hh ~ hh").gain(0.11).pan(0.55) *
-  note("~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4] ~ [a3,c4,e4,g4]").s("sawtooth").attack(0.01).decay(0.35).lpf(700).gain(0.08).room(0.35)
+  s("hh*8").gain("[0.08 0.14]*4").pan("[0.35 0.65]*4") *
+  s("~ oh ~ ~ ~ oh ~ ~").gain(0.15).room(0.15) *
+  s("~ rim ~ rim").gain(0.20).room(0.25) *
+  s("TR909_bd*4").gain(0.40).lpf(700).room(0.05) *
+  note("<[a3 c4 e4 g4] ~ ~ ~ [a3 c4 e4 g4] ~ ~ ~>").s("sawtooth").attack(0.01).decay(0.35).lpf(700).gain(0.12).room(0.35)
 |
-  note("~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4] ~ [f3,a3,c4,e4]").s("sawtooth").attack(0.01).decay(0.35).lpf(700).gain(0.08).room(0.35)
+  note("<[f3 a3 c4 e4] ~ ~ ~ [f3 a3 c4 e4] ~ ~ ~>").s("sawtooth").attack(0.01).decay(0.35).lpf(700).gain(0.10).room(0.35)
