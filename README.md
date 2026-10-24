@@ -5,7 +5,8 @@ hear it loop live, and get the loop right by ear before turning it into a score.
 
 ```bash
 npm install
-npm start           # -> opens a Chromium window with the editor
+npx playwright install chromium   # the browser the launcher opens
+npm start                         # -> opens a Chromium window with the editor
 ```
 
 `npm start` serves `editor/` on Vite with the maker's resolved drum-kit directory
