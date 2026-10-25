@@ -19,7 +19,7 @@ the contract.
 | --- | --- |
 | Name | **Interval Tracks** (repo `interval-tracks`, URL `martinctc.github.io/interval-tracks/`) |
 | Hosting | GitHub Pages, static (HTML/CSS/JS + `tracks.json`) |
-| Audio | GitHub **Release assets**, referenced by URL; the site repo carries no audio |
+| Audio | shipped with the site in `audio/`, referenced by relative URL |
 | Web encode | MP3 **128 kbps** CBR (`--bitrate` to raise); "about as good as Spotify" |
 | Site source | lives in **this** repo under `site/`; `itm publish` assembles `dist/` |
 | Site stack | vanilla HTML/CSS/JS, no framework, no build (matches the repo ethos) |
@@ -53,16 +53,24 @@ interval-track-maker            this repo — engine + `site/` source + `itm pub
   dist/                         (generated) site files + tracks.json + audio/*.mp3
 
 martinctc/interval-tracks       the Pages repo — built site only
-  index.html, app.js, styles.css, tracks.json
-  (no audio)
-
-GitHub Release  tag: tracks-<date>
-  classic-hiit-45-15--techno.mp3, ...
+  index.html, app.js, styles.css, tracks.json, covers/
+  audio/*.mp3                   the rendered tracks, served same-origin
 ```
 
-The Pages repo never holds audio. `itm publish --assets releases` writes the MP3s
-to `dist/audio/` for upload and emits `tracks.json` with the **Release asset URLs**,
-so deploying the site is just pushing the small static files.
+The Pages repo now carries the audio. `itm publish` defaults to
+`--assets local` and emits `tracks.json` with relative `audio/<slug>.mp3` URLs,
+so deploying is pushing the static files plus `audio/`.
+
+**Why not Release assets:** V1 pointed `tracks.json` at immutable Release tags.
+That works on desktop but **not on iOS**: GitHub serves release files as
+`Content-Type: application/octet-stream` with `Content-Disposition: attachment`,
+and iOS WebKit — Safari *and* Chrome-on-iOS — refuses to play media with a
+non-audio type, so `play()` never starts and the player sits at `0:00`.
+Desktop Chromium sniffs the bytes and plays it, which is why the fault looked
+device-specific. GitHub Pages serves `.mp3` as `audio/mp3` with `Accept-Ranges:
+bytes`, which iOS accepts, so the audio ships with the site instead. `--assets
+releases` still exists for anyone hosting audio on a CDN that sets a real audio
+type.
 
 ## 4. The contract: `tracks.json`
 

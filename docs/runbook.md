@@ -71,10 +71,12 @@ The music is seed-independent when a score overrides every section; the
 ## 4. Publish an updated track to the public site
 
 Topology: `martinctc/interval-tracks`, branch **`main`** = the deployed Pages
-site (`index.html`, `app.js`, `styles.css`, `tracks.json`, `covers/`,
-`.github/workflows/deploy.yml`). Audio lives on **GitHub Releases**; `tracks.json`
-points at immutable per-publish tags. `gh` is authenticated — check with
-`gh auth status`.
+site (`index.html`, `app.js`, `styles.css`, `tracks.json`, `covers/`, `audio/`,
+`.github/workflows/deploy.yml`). The audio ships **with the site**, same-origin:
+`tracks.json` holds relative `audio/<slug>.mp3` URLs and Pages serves them as
+`audio/mp3`. Do not put the audio back on Release assets — iOS refuses them
+(octet-stream + `Content-Disposition`), see `docs/publish-scope.md` §3. `gh` is
+authenticated — check with `gh auth status`.
 
 **a. Warm the voice cache for the published (derived) seed.** A publish never
 synthesises: a missing clip renders as **silence**.
@@ -90,36 +92,39 @@ is removed first (or `--force` is passed):
 
 ```bash
 Remove-Item dist/audio/<slug>.mp3        # the tracks you actually changed
-node bin/itm.mjs publish --assets releases \
-  --base-url https://github.com/martinctc/interval-tracks/releases/download/tracks-<YYYYMMDD>
+node bin/itm.mjs publish                 # default --assets local: relative URLs
 ```
 
-**c. Upload the audio to a new immutable Release tag** (the whole catalogue, since
-every URL points at the new tag):
+**c. Sync the edited UI into `site/` before publishing** if the change was made
+in the site clone. `publish` copies `site/` over `dist/`, so a UI fix that only
+lives in `../interval-tracks` is otherwise reverted by the next publish:
 
 ```bash
-gh release create tracks-<YYYYMMDD> (Get-ChildItem dist/audio/*.mp3).FullName `
-  --repo martinctc/interval-tracks --title "tracks-<YYYYMMDD>" --notes "..."
+Copy-Item ../interval-tracks/{index.html,app.js,styles.css} site/ -Force
 ```
 
-**d. Update the site files** (`tracks.json` + `covers/`; `index.html`,
-`app.js`, `styles.css` are copied from `site/` and usually unchanged) into the
-site clone at `../interval-tracks`, commit, and push `main`. Pages deploys
-automatically.
+**d. Update the site files** (`tracks.json`, `covers/` and `audio/`;
+`index.html`, `app.js`, `styles.css` come from `site/`) into the site clone at
+`../interval-tracks`, commit, and push `main`. Pages deploys automatically.
 
 ```bash
 git -C ../interval-tracks pull --ff-only
 Copy-Item dist/tracks.json ../interval-tracks/tracks.json -Force
 Copy-Item dist/covers/*.svg ../interval-tracks/covers/ -Force
+Copy-Item dist/audio/*.mp3 ../interval-tracks/audio/ -Force
 git -C ../interval-tracks commit -am "publish: <what changed>"
 git -C ../interval-tracks push origin main
 ```
 
-**e. Verify the deploy and the live manifest:**
+**e. Verify the deploy, the live manifest and the audio headers:**
 
 ```bash
 gh run list --repo martinctc/interval-tracks --limit 1     # or: gh run watch <id>
-# then fetch https://martinctc.github.io/interval-tracks/tracks.json
+# fetch https://martinctc.github.io/interval-tracks/tracks.json
+# the audio must answer with Content-Type: audio/mp3 (not application/octet-stream),
+# otherwise iOS silently refuses to play it:
+Invoke-WebRequest -Uri https://martinctc.github.io/interval-tracks/audio/<slug>.mp3 `
+  -Method Head -UseBasicParsing | Select-Object -ExpandProperty Headers
 ```
 
 ## 5. Change which tracks are published
