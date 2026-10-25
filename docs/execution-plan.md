@@ -438,8 +438,9 @@ The publish target: turn the engine's output into a static site. Full contract i
   timeline) drive the readout, so the browser recomputes no time.
 - The site (`site/`) is vanilla HTML/CSS/JS — card grid, filters, mini player,
   Media Session, wake lock — with no build step.
-- Idempotent re-publish; `--assets releases` points audio at immutable
-  date-stamped Release assets (V1). `dnb`'s parked level inversion was re-measured
+- Idempotent re-publish. `itm publish` defaults to local assets: the MP3s ship in
+  `audio/` with the site, because iOS WebKit refuses GitHub Release assets
+  (`publish-scope.md` §3). `dnb`'s parked level inversion was re-measured
   per bar and did not reproduce (V3).
 
 Exit criterion: `itm publish --dry-run` lists the catalogue; a real publish yields

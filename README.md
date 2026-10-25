@@ -124,7 +124,6 @@ grid with filters and a browser player — into `dist/`.
 itm publish --dry-run              # list the catalogue, render nothing
 itm publish                        # render every track, copy site/, write tracks.json
 itm publish --matrix               # every preset × genre, not just the curated set
-itm publish --assets releases      # audio URLs point at a dated GitHub Release
 ```
 
 The published set is preset × genre pairs (`src/publish/catalogue.mjs`), so the
@@ -134,8 +133,15 @@ the **exact** `renderAudio` pipeline, so the audio on the site is the audio
 
 Re-publishing is idempotent: a track whose MP3 already exists is reused, and
 `--no-timestamp` makes `tracks.json` byte-identical, so a re-run produces no diff.
-Open `dist/index.html` to preview locally; with `--assets releases`, upload
-`dist/audio/*.mp3` to the Release tag and the manifest URLs line up.
+`dist/` is a working site on its own: `index.html`, `tracks.json`, `covers/` and
+`audio/*.mp3` with relative URLs, so previewing it needs no upload.
+
+Audio ships **with** the site (`--assets local`, the default). Do not move it back
+to GitHub Releases: iOS WebKit — Safari and Chrome-on-iOS — refuses release assets
+because GitHub sends `application/octet-stream` with `Content-Disposition:
+attachment`, while Pages serves `.mp3` as `audio/mp3`. Desktop Chromium sniffs the
+bytes and plays anyway, so the breakage looks device-specific. `--assets releases
+--base-url <url>` still works for a CDN that sets a real audio type.
 
 A publish never synthesises speech, exactly like `render`: warm the cache first
 (`itm voices warm --preset <preset>`) or the intros and lines are silent.

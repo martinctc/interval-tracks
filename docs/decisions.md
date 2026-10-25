@@ -323,7 +323,7 @@ things pin it:
 - **Publish slugs are stable asset ids** (`classic-hiit-45-15--techno`) and
   deliberately exclude the label; the label rides along in `tracks.json` as
   metadata (`src/publish/manifest.mjs:98`). A rename on relabel would break every
-  cached Release URL for no gain.
+  cached asset URL for no gain.
 
 So a label change re-renders the audio but does not rename it. The one gap worth
 noting: the site never displays `track.label` (`site/app.js` uses `styleLabel` and

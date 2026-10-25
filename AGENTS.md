@@ -15,7 +15,7 @@ boundaries, and sparse spoken encouragement — mixed and exported to MP3.
 | --- | --- | --- |
 | `interval-track-maker` | this repo — the generator | none (local-only) |
 | `interval-track-editor` | the mini Strudel live-coding editor | none (local-only) |
-| `interval-tracks` | the published Pages site (`index.html` + `tracks.json` + `covers/`) | `martinctc/interval-tracks` |
+| `interval-tracks` | the published Pages site (`index.html` + `tracks.json` + `covers/` + `audio/`) | `martinctc/interval-tracks` |
 
 ## Current state
 
@@ -39,7 +39,7 @@ parked.
 | `src/audio/` | DSP, bells, drums, ffmpeg, mixer |
 | `src/music/` | Strudel generator, styles, renderer, score |
 | `src/publish/` | Publish catalogue + `tracks.json` manifest (pure, no rendering) |
-| `site/` | The static site (vanilla HTML/CSS/JS) consumed from `tracks.json` |
+| `site/` | The static site source (vanilla HTML/CSS/JS) consumed from `tracks.json`. `publish` copies it into `dist/`, so UI fixes made in the `interval-tracks` clone must be synced back here or the next publish reverts them |
 | `spike/` | Measurement scripts behind the comments in the code |
 | `../interval-track-editor` | Mini Strudel live-coding editor — **a separate local repo beside this one** (`npm start` opens Chromium). Not published. See `docs/runbook.md` §1 |
 

@@ -22,7 +22,7 @@ snap range and read as sluggish next to the dnb-family — now 144. 398 tests pa
 | P0 scaffolding, P1 plan/timeline, P2 content/TTS, P3 bells/mix | complete |
 | P4 Strudel music | complete and verified |
 | P5 polish | README done; preset JSON files not started |
-| P6 publishing (phase A) | code complete, catalogue rendered end to end (11 tracks) and browser-verified; **deploying to GitHub Pages next** |
+| P6 publishing (phase A) | code complete, catalogue rendered end to end (11 tracks), browser-verified and **deployed to GitHub Pages**. Audio ships with the site in `audio/`; GitHub Release assets were abandoned because iOS WebKit refuses them (see `docs/publish-scope.md` §3) |
 
 The prototype's definition of done is met: bells mark every work start, work end
 and interval midpoint, and the boundaries coincide with bar lines — a kick lands
@@ -116,8 +116,9 @@ mini player whose WORK/REST readout is driven by the manifest's `segments`. The
 in a real browser at full scale: 11 cards, playback advancing, live phase readout,
 no console errors. Re-publishing is idempotent (every track reused, 0 re-rendered,
 `tracks.json` byte-identical with `--no-timestamp`). The full
-contract, plus the resolution of the two open questions (V1 Release strategy, V3
-dnb gate), is in
+contract, plus the resolution of the two open questions (V1 audio hosting — since
+superseded: audio ships with the site, because iOS refuses Release assets; V3 dnb
+gate), is in
 `docs/publish-scope.md`.
 
 ---

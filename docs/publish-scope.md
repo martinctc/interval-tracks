@@ -6,11 +6,12 @@ site, taps a track, and starts their workout. This is the *publishing target*, n
 a rewrite of the engine — the CLI renders as it does today, and the site consumes
 its output.
 
-**Status:** phase A implemented **and run end to end**. `itm publish`,
-`tracks.json` and the `site/` grid + player exist; the catalogue has been rendered
-end to end (11 tracks, 95.9 MB) and verified in a real browser at full scale —
-11 cards, playback advancing, live phase readout, no console errors. A second run
-reused every track and left `tracks.json` byte-identical. This document remains
+**Status:** phase A implemented, **run end to end, and deployed** to Pages.
+`itm publish`, `tracks.json` and the `site/` grid + player exist; the catalogue has
+been rendered end to end (11 tracks, 95.9 MB) and verified in a real browser at
+full scale — 11 cards, playback advancing, live phase readout, no console errors.
+A second run reused every track and left `tracks.json` byte-identical. The audio
+ships same-origin in `audio/`, not as Release assets (§3). This document remains
 the contract.
 
 ## 1. Decisions locked
@@ -18,7 +19,7 @@ the contract.
 | Decision | Choice |
 | --- | --- |
 | Name | **Interval Tracks** (repo `interval-tracks`, URL `martinctc.github.io/interval-tracks/`) |
-| Hosting | GitHub Pages, static (HTML/CSS/JS + `tracks.json`) |
+| Hosting | GitHub Pages, static (HTML/CSS/JS + `tracks.json` + `covers/` + `audio/`) |
 | Audio | shipped with the site in `audio/`, referenced by relative URL |
 | Web encode | MP3 **128 kbps** CBR (`--bitrate` to raise); "about as good as Spotify" |
 | Site source | lives in **this** repo under `site/`; `itm publish` assembles `dist/` |
@@ -101,7 +102,7 @@ readout both derive from it.
       "seed": 1,
       "label": "steady",                              // the intro --label (structure only, per D2)
       "audio": {
-        "url": "https://github.com/…/releases/download/tracks-2026-10/classic-hiit-45-15--techno.mp3",
+        "url": "audio/classic-hiit-45-15--techno.mp3",
         "bytes": 11200000, "bitrate": 128, "mime": "audio/mpeg",
         "sha256": "…"
       },
@@ -146,7 +147,7 @@ itm publish [options]
   --seed <n>           base seed; each track derives its own     (default 1)
   --bitrate <kbps>     web MP3 bitrate                          (default 128)
   --assets <mode>      releases | local                         (default local)
-  --base-url <url>     Release asset base URL for --assets releases
+  --base-url <url>     asset base URL for --assets releases
   --dry-run            print the catalogue + expected durations, render nothing
   --force              re-render even when the output hash matches
   --json               write tracks.json to stdout instead of the file
@@ -162,8 +163,10 @@ itm publish [options]
    the 192 kbps render — transcoding would throw quality away for nothing.
 3. Encode `dist/audio/<slug>.mp3` at `--bitrate`. Skip the whole render when the
    file exists and its hash matches, unless `--force`.
-4. Emit `dist/tracks.json`. With `--assets releases`, `audio.url` is
-   `--base-url + <slug>.mp3`; the MP3s still land in `dist/audio/` for uploading.
+4. Emit `dist/tracks.json`. With the default `--assets local`, `audio.url` is
+   relative (`audio/<slug>.mp3`), so the site and its audio deploy together. With
+   `--assets releases`, it is `--base-url + <slug>.mp3` and the MP3s land in
+   `dist/audio/` for uploading — but see §3: iOS cannot play Release assets.
 5. `--dry-run` prints the catalogue (slug, structure, duration, style) and exits
    before any render — the debugging surface, as `render --dry-run` is today.
 
@@ -173,7 +176,7 @@ itm publish [options]
 dist/
   index.html app.js styles.css      copied from site/
   tracks.json
-  audio/<slug>.mp3                  releases mode: for upload, not committed to Pages
+  audio/<slug>.mp3                  default: committed to Pages and served same-origin
 ```
 
 **Determinism & the voice cache.** A publish never synthesises speech — the same
@@ -238,8 +241,11 @@ preset names: it used to list `kind` values, which named training disciplines
 - sort by duration or BPM
 
 **Mini player** — a sticky bottom bar: play/pause, seek, ±15 s, prev/next, title.
-Built on a plain `<audio>` element; Release assets support range requests, so
-seeking and streaming work without downloading the whole file.
+Built on a plain `<audio>` element, served same-origin; Pages answers range
+requests, so seeking and streaming work without downloading the whole file.
+Failures are stated in the bar (`role="alert"`): a `MediaError` or a rejected
+`play()` used to be swallowed, which made an unloadable track look like a dead
+button.
 
 **Live phase readout — the reason to use this instead of a music app.** From
 `segments` + `audio.currentTime` it shows the current phase and the countdown to
@@ -251,7 +257,8 @@ the product, not a nicety.
 - **Screen Wake Lock** — the display stays on for the session.
 - Last-played remembered in `localStorage`; the tracks carry their own lead-in, so
   tapping play is enough to start.
-- Large touch targets; keyboard-operable; respects `prefers-reduced-motion`.
+- Large touch targets (≥ 44 px, including the seek slider); keyboard-operable;
+  respects `prefers-reduced-motion`.
 
 ## 7. Content plan and gates
 
@@ -294,20 +301,28 @@ reading that averaged a loud bar into a quiet one. `dnb` is in the catalogue.
 
 - **Rendering stays out of CI.** It needs Playwright Chromium + ffmpeg + the
   88 MB TTS weights, and a full range × styles is slow. `itm publish` is a
-  local/manual step; artefacts are uploaded once.
+  local/manual step; the resulting files (including `audio/`) are committed and
+  deployed as static assets.
 - **CI only deploys static files.** A workflow in `interval-tracks` runs
   `actions/upload-pages-artifact` + `deploy-pages` on push to `main`.
-- **Flow:** run `itm publish --assets releases --base-url <release-url>` →
-  upload `dist/audio/*.mp3` to a Release tag `tracks-<date>` → copy
-  `index.html`, `app.js`, `styles.css`, `tracks.json` into `interval-tracks` →
-  push (Pages deploys).
+- **The site repo carries the audio (~96 MB for 11 tracks).** Pages limits a site
+  to 1 GB and 100 MB per file, with ~100 GB/month of bandwidth (soft); at ~11 MB
+  per full track that is fine for this catalogue. If bandwidth ever bites, move
+  `audio/` to a CDN that sets a real audio `Content-Type` and publish with
+  `--assets releases --base-url <cdn-url>` — the manifest is the only thing that
+  changes.
+- **Flow:** run `itm publish` (default `--assets local`) → copy
+  `index.html`, `app.js`, `styles.css`, `tracks.json`, `covers/` and `audio/`
+  into `interval-tracks` → push (Pages deploys). Keep `site/` in step with the
+  site clone: `publish` copies `site/` over `dist/`, so a UI fix that only lives
+  in `interval-tracks` is reverted by the next publish (`runbook.md` §4c).
 
 ## 9. Phasing
 
-- **A — MVP.** *Built and rendered.* `itm publish` + `tracks.json`; an 11-track
-  catalogue across three interval shapes; card grid, filters, mini player, phase
-  readout, Media Session, wake lock. Verified in a real browser. Deployment to
-  Pages is the last step of A (§8).
+- **A — MVP.** *Built, rendered and deployed.* `itm publish` + `tracks.json`; an
+  11-track catalogue across three interval shapes; card grid, filters, mini
+  player, phase readout, Media Session, wake lock. Verified in a real browser and
+  live on Pages (§8).
 - **B — Polish.** Full preset × style matrix (`--matrix` exists; the curated
   default does not use it); PWA install + offline cache of the last track;
   URL-encoded filter state (shareable views); per-track cue visualisation.
@@ -319,7 +334,7 @@ reading that averaged a loud bar into a quiet one. `dnb` is in the catalogue.
 
 | # | Question | Status |
 | --- | --- | --- |
-| V1 | One Release per publish, or one rolling `tracks-latest`? | **Resolved: immutable per-publish tags.** `--assets releases` defaults to `tracks-<YYYYMMDD>`, so every asset URL is stable and cacheable forever. `--tag`/`--base-url` override. |
+| V1 | One Release per publish, or one rolling `tracks-latest`? | **Superseded.** Immutable `tracks-<YYYYMMDD>` tags were chosen and shipped, then abandoned: GitHub serves release assets as `application/octet-stream` + `Content-Disposition: attachment`, which iOS WebKit refuses to play (§3). Audio now ships in `audio/` with the site. `--assets releases` remains for a CDN that sets a real audio type. |
 | V2 | Inline `cues` in the index, or a per-track file? | Inlined for now (a 12-min track is ~40 cues). Revisit if the matrix catalogue lands. |
 | V3 | Fix `dnb` levels, or publish `dark-dubstep-dnb`? | **Resolved: no fix needed.** The inversion did not reproduce; `dnb` is published. |
 | V4 | MP3 everywhere, or AAC/`.m4a` at a lower bitrate? | Open; optional, phase B. |
