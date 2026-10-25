@@ -22,6 +22,9 @@ npm start                         # serves editor/, opens Chromium
 - **Nothing here renders or publishes.** When a loop is right, write it into
   `content/score.<style>` in **`interval-track-maker`** (its `docs/runbook.md`
   §2), then publish from there.
+- **Site UI changes are made in `interval-tracks`**, not here, and must be synced
+  back into the maker's `site/` before the next publish — `itm publish` copies
+  `site/` over `dist/`, so an unsynced fix is silently reverted.
 - **Editor syntax differs from a score file:** comments are `//` or `/* */`
   (**`#` is a parse error**), `$:` prefixes a layer, and samples are ids
   (`bd cp hh oh rim perc TR909_bd …`), never filenames.

@@ -56,5 +56,7 @@ never renders or publishes anything.
 ## Scope
 
 This repo is local-only and is deliberately **not** published. The score it helps
-you write is committed in the maker repo (`content/score.<style>`), and only the
-maker's publish step touches the public site.
+you write is committed in the maker repo (`content/score.<style>`), and the public
+site is built by the maker's publish step. The site's own UI lives in
+**`interval-tracks`**; changes there must be copied back into the maker's `site/`
+before the next publish (`itm publish` copies `site/` over `dist/`).
