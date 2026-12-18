@@ -9,8 +9,8 @@
  * The page never hard-codes sample names; it reads `window.__itmSamples` injected
  * here, so the editor cannot drift from the renderer.
  *
- * The drum kit and the sample map live in the *maker* repo, which must be checked
- * out next to this one. Point `ITM_MAKER` at it if it lives anywhere else.
+ * The drum kit and the sample map live in the *maker* directory (`../maker`),
+ * checked out beside this one. Point `ITM_MAKER` at it if it lives anywhere else.
  */
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -20,7 +20,7 @@ import { chromium } from 'playwright';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAKER = process.env.ITM_MAKER
   ? path.resolve(process.env.ITM_MAKER)
-  : path.resolve(HERE, '..', 'interval-track-maker');
+  : path.resolve(HERE, '..', 'maker');
 
 const { resolveDrumSamples, BANK_NAMES } = await import(
   pathToFileURL(path.join(MAKER, 'src', 'audio', 'dirt.mjs')).href

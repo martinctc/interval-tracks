@@ -1,8 +1,8 @@
 name: Deploy to Pages
 
 # The site is three static files, a manifest and the rendered audio. Rendering
-# stays in the generator repo (`interval-track-maker`) and never runs here: it
-# needs Chromium, ffmpeg and the TTS weights. The audio ships with the site
+# stays in `maker/` and never runs here: it needs Chromium, ffmpeg and the TTS
+# weights. The audio ships with the site because iOS refuses Release assets
 # because iOS refuses Release assets (octet-stream + Content-Disposition), while
 # Pages serves .mp3 as audio/mp3 with Range support.
 on:
@@ -30,6 +30,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

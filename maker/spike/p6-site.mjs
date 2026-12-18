@@ -4,11 +4,11 @@
  * `itm publish` writes a static site and a `tracks.json`; nothing here inspects
  * that with a parser, because the failure that matters is "the grid renders but
  * the player does not" — which only a browser can answer. This serves a built
- * `dist/` over HTTP and exercises the real page: it must render a card per track,
+ * site directory (`../site/` by default) over HTTP and exercises the real page: it must render a card per track,
  * start playback on a click, and drive the live WORK/REST readout from the
  * manifest's `segments`.
  *
- * usage: node spike/p6-site.mjs [distDir] [--shot out.png]
+ * usage: node spike/p6-site.mjs [siteDir] [--shot out.png]
  *
  * `--shot` writes a full-page PNG. Assertions on the DOM can tell you a card says
  * the right words; they cannot tell you whether the result is legible or elegant,
@@ -25,7 +25,7 @@ import { chromium } from 'playwright';
 const shotIndex = process.argv.indexOf('--shot');
 const shotPath = shotIndex === -1 ? null : process.argv[shotIndex + 1];
 const dirArgs = process.argv.slice(2).filter((a, i) => a !== '--shot' && i !== shotIndex + 1);
-const root = path.resolve(dirArgs[0] ?? 'dist');
+const root = path.resolve(dirArgs[0] ?? path.join(import.meta.dirname, '..', '..', 'site'));
 const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',

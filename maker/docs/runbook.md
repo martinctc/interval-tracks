@@ -9,32 +9,31 @@ Windows shell notes are at the end — some of these commands assume them.
 
 ## 1. Live-code the music (the mini Strudel editor)
 
-The editor is a **separate local repo**, checked out next to the maker:
+The editor lives in `../editor` in this monorepo:
 
 ```
-Misc Main/
-  interval-track-maker/    <- this repo (the generator)
-  interval-track-editor/   <- the editor
-  interval-tracks/         <- the published site
+interval-tracks/
+  site/    <- the published site
+  maker/   <- this directory (the generator)
+  editor/  <- the mini Strudel editor
 ```
 
 ```bash
-cd ../interval-track-editor
+cd ../editor
 npm start                  # or: node start.mjs  (opens Chromium automatically)
 ```
 
 It serves its `editor/` page on Vite with the maker's resolved drum-kit directory
 as `publicDir`, injects the `samples({...})` map, and **opens a visible Chromium
 window** (Playwright, `headless: false`). Edit, press Play, hear it. The maker is
-resolved as `../interval-track-maker`; set `ITM_MAKER` to point it elsewhere.
+resolved as `../maker`; set `ITM_MAKER` to point it elsewhere.
 
 - **This is the only supported way to open the editor.** Do **not** serve the
   page with `python -m http.server` or open it over `file://`: it imports
   `@strudel/web` by bare specifier, which will not resolve — the page loads but
   **Play does nothing** (console: *"Failed to resolve module specifier"*).
-- The editor is **not in this repo** and is not published. If
-  `../interval-track-editor` is missing, there is nothing here to run — do not
-  try to recreate it from the `spike/harness/` page.
+- The editor is not published. If `../editor` is missing, there is nothing here
+  to run — do not try to recreate it from the `spike/harness/` page.
 - Editor syntax differs from a score file: comments are `//` or `/* */` (**`#` is
   a parse error**), `$:` prefixes a layer. Use sample ids (`bd cp hh oh rim perc
   TR909_bd …`), never filenames.
@@ -58,7 +57,7 @@ resolved as `../interval-track-maker`; set `ITM_MAKER` to point it elsewhere.
 - Inspect the result without rendering: `node bin/itm.mjs render --preset
   <preset> --style <style> --dry-run`.
 
-## 3. Audition a score (never touches `dist/`)
+## 3. Audition a score (never touches `site/`)
 
 ```bash
 node bin/itm.mjs render --preset classic-hiit-45-15 --style house \
@@ -70,9 +69,10 @@ The music is seed-independent when a score overrides every section; the
 
 ## 4. Publish an updated track to the public site
 
-Topology: `martinctc/interval-tracks`, branch **`main`** = the deployed Pages
-site (`index.html`, `app.js`, `styles.css`, `tracks.json`, `covers/`, `audio/`,
-`.github/workflows/deploy.yml`). The audio ships **with the site**, same-origin:
+Topology: this monorepo's `../site/` directory (`index.html`, `app.js`,
+`styles.css`, `tracks.json`, `covers/`, `audio/`), deployed to
+`martinctc/interval-tracks` branch **`main`** by `.github/workflows/deploy.yml`
+(which uploads only `site/`). The audio ships **with the site**, same-origin:
 `tracks.json` holds relative `audio/<slug>.mp3` URLs and Pages serves them as
 `audio/mp3`. Do not put the audio back on Release assets — iOS refuses them
 (octet-stream + `Content-Disposition`), see `docs/publish-scope.md` §3. `gh` is
@@ -87,36 +87,26 @@ node bin/itm.mjs voices warm --preset <preset> --style <style> --seed <seed>
 ```
 
 **b. Re-render only what changed.** ⚠️ `publish` **reuses any existing
-`dist/audio/<slug>.mp3`**, so it will silently ship the old audio unless the file
-is removed first (or `--force` is passed):
+`../site/audio/<slug>.mp3`**, so it will silently ship the old audio unless the
+file is removed first (or `--force` is passed):
 
 ```bash
-Remove-Item dist/audio/<slug>.mp3        # the tracks you actually changed
-node bin/itm.mjs publish                 # default --assets local: relative URLs
+Remove-Item ../site/audio/<slug>.mp3        # the tracks you actually changed
+node bin/itm.mjs publish                    # writes ../site/ (default --assets local)
 ```
 
-**c. Sync the edited UI into `site/` before publishing** if the change was made
-in the site clone. `publish` copies `site/` over `dist/`, so a UI fix that only
-lives in `../interval-tracks` is otherwise reverted by the next publish:
+**c. Commit and push from the monorepo root.** Pages deploys automatically.
+`itm publish` writes only `tracks.json`, `audio/` and `covers/`; UI edits in
+`../site/` are kept.
 
 ```bash
-Copy-Item ../interval-tracks/{index.html,app.js,styles.css} site/ -Force
+git -C .. status --short
+git -C .. add site
+git -C .. commit -m "publish: <what changed>"
+git -C .. push origin main
 ```
 
-**d. Update the site files** (`tracks.json`, `covers/` and `audio/`;
-`index.html`, `app.js`, `styles.css` come from `site/`) into the site clone at
-`../interval-tracks`, commit, and push `main`. Pages deploys automatically.
-
-```bash
-git -C ../interval-tracks pull --ff-only
-Copy-Item dist/tracks.json ../interval-tracks/tracks.json -Force
-Copy-Item dist/covers/*.svg ../interval-tracks/covers/ -Force
-Copy-Item dist/audio/*.mp3 ../interval-tracks/audio/ -Force
-git -C ../interval-tracks commit -am "publish: <what changed>"
-git -C ../interval-tracks push origin main
-```
-
-**e. Verify the deploy, the live manifest and the audio headers:**
+**d. Verify the deploy, the live manifest and the audio headers:**
 
 ```bash
 gh run list --repo martinctc/interval-tracks --limit 1     # or: gh run watch <id>

@@ -15,24 +15,23 @@ node bin/itm.mjs render --preset classic-hiit-45-15
 `preflight` checks everything the render path needs and says which piece is
 missing. Run it first on a new machine.
 
-## Related repos
+## Layout
 
-This project is **three repos**, sitting side by side. Only the last is published.
+This generator lives in the `maker/` directory of the Interval Tracks monorepo.
+Only `site/` is published.
 
-| repo | what it is | published |
+| dir | what it is | published |
 | --- | --- | --- |
-| `interval-track-maker` | **this repo** — the generator: music, speech, mix, `itm render` / `itm publish` | no |
-| `interval-track-editor` | a mini Strudel editor for live-coding a groove by ear before it becomes a score | no |
-| `interval-tracks` | the published website (`index.html` + `tracks.json` + `covers/`) | **yes** |
+| `../site/` | the published website (`index.html` + `tracks.json` + `covers/` + `audio/`) | **yes** |
+| `../maker/` | **this directory** — the generator: music, speech, mix, `itm render` / `itm publish` | no |
+| `../editor/` | a mini Strudel editor for live-coding a groove by ear before it becomes a score | no |
 
-Switch repo when the task changes layer:
-
-- **Live-editing a groove by ear** → `../interval-track-editor` (`npm start`; see
+- **Live-editing a groove by ear** → `../editor` (`npm start`; see
   `docs/runbook.md` §1). The score it helps you write lands back here as
   `content/score.<style>`.
-- **The website itself** → the deployed files live in `../interval-tracks`, but
-  you normally change them only by running `itm publish` here and pushing the
-  site repo (`docs/runbook.md` §4).
+- **The website** → `../site/`; `itm publish` writes `tracks.json`, `audio/` and
+  `covers/` there directly, and the site UI is edited there too
+  (`docs/runbook.md` §4).
 
 ## Why the setup step exists
 
@@ -112,17 +111,17 @@ list into the file header. The full stack table is in `AGENTS.md`.
 | `itm audition` | short samples for judging cues, drums and voices by ear |
 | `itm voices list` | list available TTS voices |
 | `itm voices warm` | pre-synthesise phrases so renders never touch the model |
-| `itm publish` | render the catalogue to a static site (`dist/`) with a `tracks.json` manifest |
+| `itm publish` | render the catalogue to a static site (`../site/`) with a `tracks.json` manifest |
 | `itm preflight` (alias `doctor`) | check ffmpeg, Chromium, Kokoro, drums, catalogue |
 
 ## Publishing a track site
 
-`itm publish` renders a catalogue of tracks and assembles a static site — a card
-grid with filters and a browser player — into `dist/`.
+`itm publish` renders a catalogue of tracks and writes the site — a card grid
+with filters and a browser player — directly into `../site/`.
 
 ```bash
 itm publish --dry-run              # list the catalogue, render nothing
-itm publish                        # render every track, copy site/, write tracks.json
+itm publish                        # render every track, write ../site/tracks.json
 itm publish --matrix               # every preset × genre, not just the curated set
 ```
 
@@ -133,8 +132,8 @@ the **exact** `renderAudio` pipeline, so the audio on the site is the audio
 
 Re-publishing is idempotent: a track whose MP3 already exists is reused, and
 `--no-timestamp` makes `tracks.json` byte-identical, so a re-run produces no diff.
-`dist/` is a working site on its own: `index.html`, `tracks.json`, `covers/` and
-`audio/*.mp3` with relative URLs, so previewing it needs no upload.
+`../site/` is a working site on its own: `index.html`, `tracks.json`, `covers/`
+and `audio/*.mp3` with relative URLs, so previewing it needs no upload.
 
 Audio ships **with** the site (`--assets local`, the default). Do not move it back
 to GitHub Releases: iOS WebKit — Safari and Chrome-on-iOS — refuses release assets
@@ -146,7 +145,7 @@ bytes and plays anyway, so the breakage looks device-specific. `--assets release
 A publish never synthesises speech, exactly like `render`: warm the cache first
 (`itm voices warm --preset <preset>`) or the intros and lines are silent.
 
-The site lives in `site/` (vanilla HTML/CSS/JS, no build) and consumes only
+The site lives in `../site/` (vanilla HTML/CSS/JS, no build) and consumes only
 `tracks.json`: every card field, the filters, and the live **WORK / REST** readout
 come from that one file. The full contract is in `docs/publish-scope.md`.
 
@@ -377,7 +376,7 @@ src/tts/               text to speech
 src/audio/             DSP, bells, drum kits, mixing, ffmpeg
 src/music/             Strudel generator, styles, renderer, score
 src/publish/           the publish catalogue and the tracks.json manifest
-site/                  the static publishing site (vanilla HTML/CSS/JS)
+../site/               the published static site (vanilla HTML/CSS/JS)
 tests/                 vitest
 spike/                 measurement scripts behind the comments in the code
 docs/handover.md       current state and what is outstanding — start here

@@ -22,7 +22,7 @@ the contract.
 | Hosting | GitHub Pages, static (HTML/CSS/JS + `tracks.json` + `covers/` + `audio/`) |
 | Audio | shipped with the site in `audio/`, referenced by relative URL |
 | Web encode | MP3 **128 kbps** CBR (`--bitrate` to raise); "about as good as Spotify" |
-| Site source | lives in **this** repo under `site/`; `itm publish` assembles `dist/` |
+| Site source | lives in the monorepo's `site/`; `itm publish` writes generated assets there |
 | Site stack | vanilla HTML/CSS/JS, no framework, no build (matches the repo ethos) |
 | Licensing | not gated. The tracks and the tool are open; Strudel is AGPL-3.0-or-later and the drum packs are mixed-provenance, accepted as-is for a non-commercial open project |
 
@@ -49,18 +49,15 @@ mix — is the tractable version of that idea and is parked as phase C (section 
 ## 3. Topology
 
 ```
-interval-track-maker            this repo — engine + `site/` source + `itm publish`
-  site/                         static site source (HTML/CSS/JS), versioned with the code
-  dist/                         (generated) site files + tracks.json + audio/*.mp3
-
-martinctc/interval-tracks       the Pages repo — built site only
-  index.html, app.js, styles.css, tracks.json, covers/
-  audio/*.mp3                   the rendered tracks, served same-origin
+interval-tracks/                the monorepo; only site/ is deployed to Pages
+  site/                         published site: HTML/CSS/JS + tracks.json + covers/ + audio/*.mp3
+  maker/                        engine + `itm publish` (writes directly into ../site/)
+  editor/                       the mini Strudel live-coding editor
 ```
 
-The Pages repo now carries the audio. `itm publish` defaults to
-`--assets local` and emits `tracks.json` with relative `audio/<slug>.mp3` URLs,
-so deploying is pushing the static files plus `audio/`.
+The Pages site carries the audio. `itm publish` defaults to `--assets local` and
+emits `tracks.json` with relative `audio/<slug>.mp3` URLs, so deploying is
+pushing `site/` including `audio/`.
 
 **Why not Release assets:** V1 pointed `tracks.json` at immutable Release tags.
 That works on desktop but **not on iOS**: GitHub serves release files as
@@ -135,13 +132,14 @@ readout both derive from it.
 
 ## 5. `itm publish`
 
-Renders the catalogue and assembles `dist/`. It does not reimplement rendering; it
-calls the same `renderAudio` path and adds the manifest.
+Renders the catalogue and writes `tracks.json`, `audio/` and `covers/` directly
+into `../site/`. It does not reimplement rendering; it calls the same
+`renderAudio` path and adds the manifest.
 
 ```
 itm publish [options]
 
-  -o, --out <dir>      output directory                         (default dist/)
+  -o, --out <dir>      output directory                         (default ../site/)
   --catalog <file>     JSON list of entries; default the built-in curated set
   --matrix             ignore --catalog; render presets × styles for the MVP set
   --seed <n>           base seed; each track derives its own     (default 1)
@@ -161,21 +159,22 @@ itm publish [options]
 2. Render the **WAV master** for the entry (`--format wav`), keeping it as an
    intermediate. The web MP3 is encoded **from the master**, never transcoded from
    the 192 kbps render — transcoding would throw quality away for nothing.
-3. Encode `dist/audio/<slug>.mp3` at `--bitrate`. Skip the whole render when the
+3. Encode `../site/audio/<slug>.mp3` at `--bitrate`. Skip the whole render when the
    file exists and its hash matches, unless `--force`.
-4. Emit `dist/tracks.json`. With the default `--assets local`, `audio.url` is
+4. Emit `../site/tracks.json`. With the default `--assets local`, `audio.url` is
    relative (`audio/<slug>.mp3`), so the site and its audio deploy together. With
    `--assets releases`, it is `--base-url + <slug>.mp3` and the MP3s land in
-   `dist/audio/` for uploading — but see §3: iOS cannot play Release assets.
+   `../site/audio/` for uploading — but see §3: iOS cannot play Release assets.
 5. `--dry-run` prints the catalogue (slug, structure, duration, style) and exits
    before any render — the debugging surface, as `render --dry-run` is today.
 
 **Output layout**
 
 ```
-dist/
-  index.html app.js styles.css      copied from site/
-  tracks.json
+site/
+  index.html app.js styles.css      editable site source (never overwritten by publish)
+  tracks.json                       generated manifest
+  covers/<slug>.svg                 generated cover art
   audio/<slug>.mp3                  default: committed to Pages and served same-origin
 ```
 
@@ -311,11 +310,10 @@ reading that averaged a loud bar into a quiet one. `dnb` is in the catalogue.
   `audio/` to a CDN that sets a real audio `Content-Type` and publish with
   `--assets releases --base-url <cdn-url>` — the manifest is the only thing that
   changes.
-- **Flow:** run `itm publish` (default `--assets local`) → copy
-  `index.html`, `app.js`, `styles.css`, `tracks.json`, `covers/` and `audio/`
-  into `interval-tracks` → push (Pages deploys). Keep `site/` in step with the
-  site clone: `publish` copies `site/` over `dist/`, so a UI fix that only lives
-  in `interval-tracks` is reverted by the next publish (`runbook.md` §4c).
+- **Flow:** run `itm publish` (default `--assets local`) → it writes `tracks.json`,
+  `covers/` and `audio/` into `site/` → commit and push (Pages deploys `site/`).
+  The site UI is edited directly in `site/`; `publish` never overwrites
+  `index.html`, `app.js` or `styles.css`.
 
 ## 9. Phasing
 

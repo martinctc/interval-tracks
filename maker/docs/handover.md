@@ -102,15 +102,15 @@ itm render --score content/score.techno             # play an edited score back
 itm audition                                          # judge cues/drums/voices by ear
 itm preflight                                         # check ffmpeg/Chromium/Kokoro
 itm publish --dry-run                                 # list the site catalogue, render nothing
-itm publish                                           # render the catalogue + assemble dist/
+itm publish                                           # render the catalogue + write ../site/
 ```
 
 See `README.md` for the full flag list and the audio vocabulary.
 
 Publishing (phase A) is done. `itm publish` renders preset × genre pairs from
 `src/publish/catalogue.mjs` through the **same** `renderAudio` path `render` uses,
-copies `site/` into `dist/`, and writes `dist/tracks.json` — the single contract
-the site reads. The site is vanilla HTML/CSS/JS: a card grid, filters, and a
+writes `tracks.json`, `audio/` and `covers/` directly into `../site/` — the single
+contract the site reads. The site is vanilla HTML/CSS/JS: a card grid, filters, and a
 mini player whose WORK/REST readout is driven by the manifest's `segments`. The
 **whole catalogue has been rendered end to end** (11 tracks, 95.9 MB) and verified
 in a real browser at full scale: 11 cards, playback advancing, live phase readout,

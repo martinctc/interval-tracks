@@ -432,7 +432,7 @@ The publish target: turn the engine's output into a static site. Full contract i
 `docs/publish-scope.md`.
 
 - `itm publish`: render preset × genre pairs (`src/publish/catalogue.mjs`) through
-  the **same** `renderAudio` path as `render`, copy `site/`, write `dist/tracks.json`.
+  the **same** `renderAudio` path as `render`, write `tracks.json` (into `../site/`).
 - `tracks.json` is the single contract: every card field, the filters, and the
   live WORK/REST readout derive from it. `segments` (already computed by the
   timeline) drive the readout, so the browser recomputes no time.
@@ -444,7 +444,7 @@ The publish target: turn the engine's output into a static site. Full contract i
   per bar and did not reproduce (V3).
 
 Exit criterion: `itm publish --dry-run` lists the catalogue; a real publish yields
-a `dist/` that plays in a browser with a correct live phase readout. Met.
+a `site/` directory that plays in a browser with a correct live phase readout. Met.
 
 ---
 

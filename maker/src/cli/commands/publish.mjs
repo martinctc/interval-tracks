@@ -3,8 +3,9 @@
  *
  * This is a publish *target*, not a second generator (docs/publish-scope.md). It
  * builds the same specs and timelines `render` does, runs the same `renderAudio`
- * pipeline, and then writes the one thing the site needs: `tracks.json`, plus the
- * copied `site/` files. Nothing about the audio path is reimplemented here.
+ * pipeline, and then writes the files the site needs (`tracks.json`, `audio/`,
+ * `covers/`) directly into the monorepo's `site/` directory. Nothing about the
+ * audio path is reimplemented here.
  *
  * Re-publishing is idempotent: an entry whose MP3 already exists is reused, and
  * with `--no-timestamp` the manifest is byte-identical, so a re-run produces no
@@ -12,7 +13,7 @@
  */
 
 import path from 'node:path';
-import { cp, readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { parseSpec } from '../../plan/schema.mjs';
 import { buildTimeline, formatClock } from '../../plan/timeline.mjs';
 import { defaultPreset, getPreset } from '../../plan/presets.mjs';
@@ -33,8 +34,7 @@ const DEFAULT_REPO = 'martinctc/interval-tracks';
 
 export async function publish(command) {
   const opts = command.opts();
-  const outDir = path.resolve(opts.out ?? fromRoot('dist'));
-  const siteDir = fromRoot('site');
+  const outDir = path.resolve(opts.out ?? fromRoot('..', 'site'));
   const baseSeed = Number.parseInt(opts.seed ?? '1', 10);
 if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got "${opts.seed}"`);
   const bitrate = Number.parseInt(opts.bitrate ?? '128', 10);
@@ -82,7 +82,6 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
     return 0;
   }
 
-  await copySite(siteDir, outDir);
   const audioDir = path.join(outDir, 'audio');
   await ensureDir(audioDir);
   const coversDir = path.join(outDir, 'covers');
@@ -125,7 +124,7 @@ if (!Number.isFinite(baseSeed)) throw new Error(`--seed must be an integer, got 
       force: opts.force,
       audioHash: audio.sha256,
     });
-    // Covers ship with the site (dist/covers/), not with the audio on Releases,
+    // Covers ship with the site (site/covers/), not with the audio on Releases,
     // so the path is always site-relative. `assetUrl` is for MP3s only and would
     // prefix "audio/" and append ".mp3" here.
     const coverInfo = cover ? { ...cover, url: cover.src } : null;
@@ -171,7 +170,7 @@ async function resolveEntries(opts) {
  * Resolve the audio base URL.
  *
  * `local` (the default) leaves URLs relative, so a publish is openable straight
- * from `dist/index.html` with no upload. `releases` points at immutable
+ * from `site/index.html` with no upload. `releases` points at immutable
  * per-publish Release assets (V1 resolved in docs/publish-scope.md): a fresh
  * date-stamped tag by default, which keeps every URL cacheable forever.
  */
@@ -190,12 +189,6 @@ function assetUrl(baseUrl, slug) {
 function dateStamp(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
-}
-
-async function copySite(siteDir, outDir) {
-  if (!(await exists(siteDir))) throw new Error(`site source not found at ${siteDir}`);
-  await ensureDir(outDir);
-  await cp(siteDir, outDir, { recursive: true });
 }
 
 function printCatalogue(planned, { outDir, bitrate, baseUrl, baseSeed }) {
@@ -230,15 +223,15 @@ function printSummary({ outDir, tracks, baseUrl, wrote }) {
   else log.info('  wrote the manifest to stdout (--json); files left as they were');
   log.info(`  ${tracks.length} tracks, ${formatBytes(total)} of audio`);
   if (baseUrl) log.info(`  audio URLs point at ${baseUrl}`);
-  else log.info('  audio URLs are relative; open dist/index.html to preview, no upload needed');
+  else log.info('  audio URLs are relative; open site/index.html to preview, no upload needed');
   log.info('');
 }
 
 export function registerPublishCommand(program) {
   program
     .command('publish')
-    .description('render the catalogue to a static site (dist/) with a tracks.json manifest')
-    .option('-o, --out <dir>', 'output directory', 'dist')
+    .description('render the catalogue to a static site (../site/) with a tracks.json manifest')
+    .option('-o, --out <dir>', 'output directory', '../site')
     .option('--catalog <file>', 'JSON array of {preset, style} entries instead of the built-in set')
     .option('--matrix', 'publish every preset × genre (large)')
     .option('--seed <n>', 'base seed; each track derives its own from it and its slug', '1')
@@ -249,7 +242,7 @@ export function registerPublishCommand(program) {
     .option('--tag <tag>', 'Release tag for the default asset URL')
     .option('--no-timestamp', 'omit generatedAt so re-publishes are byte-identical')
     .option('--dry-run', 'list the catalogue and exit without rendering')
-    .option('--json', 'print the manifest to stdout instead of writing it into dist/')
+    .option('--json', 'print the manifest to stdout instead of writing it into site/')
     .option('--force', 're-render tracks even when the MP3 already exists')
     .action(async (_options, command) => {
       process.exitCode = await publish(command);

@@ -1,7 +1,8 @@
 # interval-track-editor
 
-A mini Strudel live-coding editor for **interval-track-maker**. Edit a groove,
-hear it loop live, and get the loop right by ear before turning it into a score.
+A mini Strudel live-coding editor for **interval-track-maker** (now `../maker` in
+the Interval Tracks monorepo). Edit a groove, hear it loop live, and get the
+loop right by ear before turning it into a score.
 
 ```bash
 npm install
@@ -13,35 +14,27 @@ npm start                         # -> opens a Chromium window with the editor
 as `publicDir`, injects the same `samples({...})` map `itm render` uses, and opens
 a visible Chromium page running `@strudel/web` in live mode.
 
-## Related repos
+## Layout
 
-This project is **three repos**, sitting side by side. Only the last is published.
-
-| repo | what it is | published |
-| --- | --- | --- |
-| `interval-track-maker` | the generator — owns the music, speech, mix, and `itm publish` | no |
-| `interval-track-editor` | **this repo** — live-code a groove by ear, then write it into a score | no |
-| `interval-tracks` | the published website | **yes** |
-
-**This editor needs the maker repo checked out next to it**, because the drum kit
-and sample map come straight from the maker's `src/audio/dirt.mjs`:
+This editor is part of the Interval Tracks monorepo:
 
 ```
-Misc Main/
-  interval-track-maker/    <- the generator (this editor imports src/audio/dirt.mjs)
-  interval-track-editor/   <- this repo
-  interval-tracks/         <- the published site (separate)
+interval-tracks/
+  site/       <- the published website
+  maker/      <- the generator (this editor imports src/audio/dirt.mjs)
+  editor/     <- this editor
 ```
 
-If the maker lives elsewhere, point at it:
+The editor reads the drum kit and sample map from `../maker`. If the maker lives
+elsewhere, point at it:
 
 ```bash
-ITM_MAKER=/path/to/interval-track-maker npm start
+ITM_MAKER=/path/to/maker npm start
 ```
 
-When you have a loop you like, **switch to `interval-track-maker`** and write it
-into `content/score.<style>` (see that repo's `docs/runbook.md` §2) — this repo
-never renders or publishes anything.
+When you have a loop you like, **switch to `maker/`** and write it into
+`content/score.<style>` (see `maker/docs/runbook.md` §2) — this editor never
+renders or publishes anything.
 
 ## Editor notes
 
@@ -55,8 +48,6 @@ never renders or publishes anything.
 
 ## Scope
 
-This repo is local-only and is deliberately **not** published. The score it helps
-you write is committed in the maker repo (`content/score.<style>`), and the public
-site is built by the maker's publish step. The site's own UI lives in
-**`interval-tracks`**; changes there must be copied back into the maker's `site/`
-before the next publish (`itm publish` copies `site/` over `dist/`).
+The editor is not published. The score it helps you write is committed in
+`maker/content/score.<style>`, and the public site is built by the maker's
+publish step into `site/`.
