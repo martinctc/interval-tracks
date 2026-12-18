@@ -213,7 +213,14 @@ working (`spike/p8-fx.mjs`).
 
 `out/<name>.mp3`, `libmp3lame`, 192 kbps stereo, via `ffmpeg-static` (no system
 ffmpeg install required). WAV is an intermediate only and is not retained by
-default.
+default. Published tracks override the bitrate to 128 kbps.
+
+**Amendment (master chain).** The master is high-passed at 25 Hz and passed
+through a gentle glue compressor (`busCompress`, -8 dB threshold, 2.5:1) before
+normalisation. The encode adds a -2 dB cut at 250 Hz before `loudnorm`. A short
+render measured -15.2 LUFS integrated and -1.8 dBFS true peak against the -14
+LUFS / -1.5 dBTP target — close enough for single-pass loudnorm. Bitrate stays
+at 128 kbps for the workout use case.
 
 Rationale: everything is reproducible from code, so archival fidelity is not a
 requirement at prototype stage. A cue-sheet JSON manifest ships alongside each

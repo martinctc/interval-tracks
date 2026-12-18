@@ -7,6 +7,8 @@ import {
   dbToGain,
   mixInto,
   normalise,
+  highpass,
+  busCompress,
   writeWavFile,
 } from './dsp.mjs';
 import { encodeMp3 } from './ffmpeg.mjs';
@@ -193,6 +195,13 @@ export async function mixTrack({ spec, timeline, selection, outFile, music = nul
   for (const placement of placements) {
     mixInto(master, placement.buffer, { atSec: placement.atSec, gainDb: placement.gainDb });
   }
+
+  // Master polish: drop subsonic rumble, then gentle glue compression. The true
+  // peak is still bounded by loudnorm's TP=-1.5 in the encode step; this only
+  // evens out the fuller low end introduced by the layered music beds. Bells and
+  // voices already sit on top, and only voice ducking is done above.
+  highpass(master, 25);
+  busCompress(master, { thresholdDb: -8, ratio: 2.5, attackSec: 0.005, releaseSec: 0.15 });
 
   // Bells and voice can both peak near 1, so normalise before encoding rather
   // than letting the sum clip.

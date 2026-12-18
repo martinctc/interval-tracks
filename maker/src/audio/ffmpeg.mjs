@@ -72,6 +72,9 @@ export function runFfmpeg(args, { label = 'ffmpeg', encoding = 'utf8' } = {}) {
  */
 export function encodeMp3({ input, output, bitrateKbps = 192, targetLufs = -14, sampleRate = 44100 }) {
   const filter = [
+    // A small cut in the low-mids keeps the fuller layered beds from turning
+    // muddy on phone speakers. loudnorm then handles the true peak and LUFS.
+    'equalizer=f=250:t=q:w=1:g=-2',
     `loudnorm=I=${targetLufs}:TP=-1.5:LRA=11`,
     `aresample=${sampleRate}`,
   ].join(',');

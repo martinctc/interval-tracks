@@ -138,6 +138,36 @@ export function softClip(buf, drive = 1) {
   return buf;
 }
 
+/**
+ * Gentle bus glue: a feed-forward compressor over the whole mix.
+ *
+ * Below-threshold samples pass through untouched. Above it, gain is reduced
+ * according to `ratio`, with an envelope follower for attack/release. This is
+ * deliberately not a limiter - `loudnorm` already clips the true peak at -1.5
+ * dBTP - and it never raises gain, so quiet passages keep their noise floor.
+ */
+export function busCompress(
+  buf,
+  { thresholdDb = -8, ratio = 2.5, attackSec = 0.005, releaseSec = 0.15 } = {},
+) {
+  const threshold = dbToGain(thresholdDb);
+  const attack = 1 - Math.exp(-1 / (Math.max(1e-4, attackSec) * buf.sampling_rate));
+  const release = 1 - Math.exp(-1 / (Math.max(1e-4, releaseSec) * buf.sampling_rate));
+  const reduction = 1 - 1 / Math.max(1, ratio);
+  for (let c = 0; c < buf.channels; c++) {
+    let env = 0;
+    for (let i = c; i < buf.audio.length; i += buf.channels) {
+      const x = Math.abs(buf.audio[i]);
+      env += (x > env ? attack : release) * (x - env);
+      const over = Math.max(0, env - threshold);
+      const wanted = env - over * reduction;
+      const gain = env > 1e-8 ? Math.min(1, wanted / env) : 1;
+      buf.audio[i] *= gain;
+    }
+  }
+  return buf;
+}
+
 export function peak(buf) {
   let max = 0;
   for (let i = 0; i < buf.audio.length; i++) {

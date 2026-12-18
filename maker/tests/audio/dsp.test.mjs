@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createBuffer, bufferSeconds, bufferFrames, slice, toMono, toStereo, withChannels,
-  resample, applyGain, dbToGain, gainToDb, softClip, peak, rms, normalise, normaliseToRms,
+  resample, applyGain, dbToGain, gainToDb, softClip, busCompress, peak, rms, normalise, normaliseToRms,
   fade, mixInto, concat, noiseBuffer, decayEnvelope, attackEnvelope, additiveBuffer,
   highpass, lowpass, sweptSine, encodeWav, decodeWav, conform, PROJECT_RATE,
 } from '../../src/audio/dsp.mjs';
@@ -100,6 +100,19 @@ describe('gain and dynamics', () => {
     const buf = { audio: Float32Array.from([0, 0.5, 2, -2, 4]), sampling_rate: 8000, channels: 1 };
     softClip(buf, 2);
     for (const v of buf.audio) expect(Math.abs(v)).toBeLessThanOrEqual(1);
+  });
+
+  it('glue-compresses only what is above the threshold', () => {
+    const quiet = { audio: new Float32Array(800).fill(0.05), sampling_rate: 8000, channels: 1 };
+    busCompress(quiet, { thresholdDb: -12, ratio: 4 });
+    expect(peak(quiet)).toBeCloseTo(0.05, 5);
+
+    const loud = { audio: new Float32Array(800).fill(0.8), sampling_rate: 8000, channels: 1 };
+    busCompress(loud, { thresholdDb: -12, ratio: 4, attackSec: 0.001, releaseSec: 0.01 });
+    // The envelope starts at zero, so the very first sample passes through; by
+    // the end of the buffer it has settled at the compressed level.
+    expect(loud.audio[loud.audio.length - 1]).toBeGreaterThan(0.3);
+    expect(loud.audio[loud.audio.length - 1]).toBeLessThan(0.5);
   });
 
   it('measures peak and rms', () => {
