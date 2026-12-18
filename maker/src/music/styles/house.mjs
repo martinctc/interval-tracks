@@ -72,7 +72,7 @@ export const house = {
     if (kind === 'relief') {
       // Keep the groove, lose the sub. House rests are not a break in the music.
       return {
-        drums: [`s("hh hh hh hh hh hh hh hh").gain(${db(-9)})`, 's("~ ~ ~ cp ~ ~ ~ cp").gain(0.3)'],
+        drums: [`s("hh hh hh hh hh hh hh hh").gain(${db(-9)})`, 's("~ ~ cp ~ ~ ~ cp ~").gain(0.42)'],
         bass: [],
         chords: [],
       };
@@ -84,12 +84,12 @@ export const house = {
     return {
       drums: [
         `s("bd bd bd bd").gain(${first ? 1 : 0.94})`,
-        's("~ ~ ~ cp ~ ~ ~ cp").gain(0.42)',
+        's("~ ~ cp ~ ~ ~ cp ~").gain(0.42)',
         `s("~ hh ~ hh ~ hh ~ oh").gain(0.32)`,
       ],
       bass: [`note("${bass}").s("sawtooth").decay(0.14).lpf(520).gain(0.52)`],
       // The offbeat chord stab is the house signature.
-      chords: [`note("~ ~ ~ <${stab.join(' ')}> ~ ~ ~ <${stab.join(' ')}>").s("sawtooth").decay(0.1).lpf(2400).gain(0.18)`],
+      chords: [`note("~ ~ ~ [${stab.join(' ')}] ~ ~ ~ [${stab.join(' ')}]").s("sawtooth").decay(0.1).lpf(2400).gain(0.18)`],
     };
   },
 };

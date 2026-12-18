@@ -125,7 +125,7 @@ export const darkDubstepDnb = {
 function stab(degree, gain) {
   const triad = chordNotes(degree, 3, SCALE, KEY);
   return (
-    `note("<${triad.join(' ')}>").s("sawtooth").attack(0.01).release(0.35).lpf(700)` +
+    `note("[${triad.join(' ')}]").s("sawtooth").attack(0.01).release(0.35).lpf(700)` +
     `.delay(0.35).delaytime(0.375).delayfeedback(0.3).gain(${gain})`
   );
 }
@@ -133,7 +133,7 @@ function stab(degree, gain) {
 /** A long, quiet atmospheric triad for air between the hits. */
 function atmos(gain) {
   const triad = chordNotes(0, 3, SCALE, KEY);
-  return `note("<${triad.join(' ')}>").s("sawtooth").attack(1.5).release(3).lpf(520).gain(${gain})`;
+  return `note("[${triad.join(' ')}]").s("sawtooth").attack(1.5).release(3).lpf(520).gain(${gain})`;
 }
 
 export { PHRYGIAN };

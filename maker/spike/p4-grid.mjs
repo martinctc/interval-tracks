@@ -30,8 +30,8 @@ for (const style of ['techno', 'house', 'dnb']) {
   console.log(`\n=== ${style} ===`);
   console.log('tokens  step      pattern');
   for (const [pattern] of seen) {
-    // `<a4 c5 e5>` is one step holding a chord, so collapse it before counting.
-    const n = pattern.replace(/<[^>]*>/g, '~').split(/\s+/).filter(Boolean).length;
+    // `[a4 c5 e5]` is one step holding a stacked chord, so collapse it before counting.
+    const n = pattern.replace(/\[[^\]]*\]/g, '~').split(/\s+/).filter(Boolean).length;
     const step = 4 / n;
     const off = !EVEN.has(n);
     console.log(

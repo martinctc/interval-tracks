@@ -1,9 +1,13 @@
 import { initStrudel, evaluate, renderPatternAudio } from '@strudel/web';
+import { SKETCHES } from './sketches.js';
 
 const code = document.getElementById('code');
 const playBtn = document.getElementById('play');
 const stopBtn = document.getElementById('stop');
 const bpmInput = document.getElementById('bpm');
+const sketchSel = document.getElementById('sketch');
+const clickBox = document.getElementById('click');
+const barEl = document.getElementById('bar');
 const status = document.getElementById('status');
 const errors = document.getElementById('errors');
 const renderBtn = document.getElementById('render');
@@ -11,6 +15,11 @@ const renderBtn = document.getElementById('render');
 let repl = null;
 let playing = false;
 let debounce = null;
+let barTimer = null;
+let barEpoch = 0;
+
+/** A quiet metronome layer, injected at compile time rather than into the textarea. */
+const CLICK_LINE = '$: s("hh*4").gain(0.12).hpf(6000)';
 
 function showError(text) {
   const div = document.createElement('div');
@@ -36,24 +45,39 @@ function sampleLine() {
   return `samples({${ids}})`;
 }
 
-const DEFAULT = `// Edit this. One bar loops live until you press Stop.
-// Comments use // or /* */ - a # comment makes the whole pattern fail silently.
-// Each unlabelled block replaces the last one; prefix a block with $: to layer.
+function program() {
+  return clickBox.checked ? `${code.value}\n${CLICK_LINE}` : code.value;
+}
 
-${sampleLine()}
+code.value = SKETCHES[0].code(sampleLine());
 
-$: s("bd cp hh cp bd cp hh oh")
-  .gain(0.65)
-  .lpf(2200)
-  .room(0.15)
+function startBar() {
+  stopBar();
+  barEpoch = performance.now();
+  const tick = () => {
+    if (!playing) return;
+    const barSeconds = 240 / Number(bpmInput.value);
+    const bar = Math.floor((performance.now() - barEpoch) / 1000 / barSeconds) + 1;
+    barEl.textContent = String(bar);
+  };
+  barTimer = setInterval(tick, 100);
+  tick();
+}
 
-$: note("a1 ~ d2 ~ f2 ~ ~ g1")
-  .s("sawtooth")
-  .decay(0.12)
-  .lpf(500)
-  .gain(0.45)`;
+function stopBar() {
+  if (barTimer) clearInterval(barTimer);
+  barTimer = null;
+  barEl.textContent = '1';
+}
 
-code.value = DEFAULT;
+function loadSketch(id) {
+  const sketch = SKETCHES.find((s) => s.id === id) ?? SKETCHES[0];
+  if (playing) stop();
+  code.value = sketch.code(sampleLine());
+  bpmInput.value = String(sketch.bpm);
+  clearErrors();
+  setStatus(`loaded: ${sketch.label}`);
+}
 
 async function ensure() {
   if (!repl) repl = await initStrudel();
@@ -69,8 +93,8 @@ async function ensure() {
  * Strudel's parser does not know that character, so it fails on the space after
  * it. Only `//` and slash-star blocks are comments to it.
  */
-async function compile() {
-  const pat = await evaluate(code.value);
+async function compile(source = program()) {
+  const pat = await evaluate(source);
   if (!pat || typeof pat.queryArc !== 'function') {
     throw new Error(
       'The pattern did not evaluate. Check the syntax: comments must use // or /* */, not #.'
@@ -94,6 +118,7 @@ async function start() {
   playing = true;
   playBtn.disabled = true;
   stopBtn.disabled = false;
+  startBar();
   setStatus('playing', 'playing');
 }
 
@@ -102,6 +127,7 @@ function stop() {
   playing = false;
   playBtn.disabled = false;
   stopBtn.disabled = true;
+  stopBar();
   setStatus('stopped');
 }
 
@@ -122,8 +148,19 @@ async function rerender() {
 playBtn.addEventListener('click', () => start());
 stopBtn.addEventListener('click', () => stop());
 bpmInput.addEventListener('input', () => {
-  if (repl && playing) repl.setCps(Number(bpmInput.value) / 4 / 60);
+  if (repl && playing) {
+    repl.setCps(Number(bpmInput.value) / 4 / 60);
+    startBar();
+  }
 });
+
+sketchSel.addEventListener('change', () => loadSketch(sketchSel.value));
+
+clickBox.addEventListener('change', () => {
+  clearErrors();
+  if (playing) rerender();
+});
+
 code.addEventListener('input', () => {
   clearErrors();
   if (debounce) clearTimeout(debounce);
@@ -139,7 +176,8 @@ renderBtn.addEventListener('click', async () => {
   const cps = Number(bpmInput.value) / 4 / 60;
   let pat;
   try {
-    pat = await compile();
+    // The metronome is a live aid, not part of the exported loop.
+    pat = await compile(code.value);
   } catch (err) {
     showError(err.message);
     return;

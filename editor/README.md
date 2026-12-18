@@ -14,6 +14,12 @@ npm start                         # -> opens a Chromium window with the editor
 as `publicDir`, injects the same `samples({...})` map `itm render` uses, and opens
 a visible Chromium page running `@strudel/web` in live mode.
 
+The **sketch** selector loads short one-bar templates for each genre, including
+two DnB variants (`classic two-step` and `half-time A/B`) so the feel can be
+compared by ear. The **click** checkbox adds a quiet metronome layer, and the
+**bar** readout counts bars at the current BPM. `Render 4 bars to WAV` still
+exports the current loop.
+
 ## Layout
 
 This editor is part of the Interval Tracks monorepo:

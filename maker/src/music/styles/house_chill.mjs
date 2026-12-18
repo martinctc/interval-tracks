@@ -12,15 +12,15 @@ const CHORD_DEGREE = 0;
 /**
  * House/chill.
  *
- * A mellow, rolling half-time breakbeat rather than a four-on-the-floor: the
- * kick lands on 1 and the "and" of 2, the clap answers on 2 and 4, and a warm
+ * A mellow, rolling two-step breakbeat rather than a four-on-the-floor: the
+ * kick lands on 1 and the "and" of 3, the clap answers on 2 and 4, and a warm
  * filtered pad carries the harmony. The low end is a soft sine sub, not a
  * driving offbeat bass - this is the genre you put on to stay under the bells,
  * not to compete with them.
  *
  * The name is house-chill, but the rhythm is really the chill end of the
  * breakbeat register; it was authored from a file that called itself "classic
- * drum & bass" and the feel was kept.
+ * drum & bass", and the classic two-step skeleton was kept.
  */
 
 const BASSLINES = [
@@ -32,8 +32,8 @@ const BASSLINES = [
 /** i, VI, iv, v - a mellow descending loop, one triad per rotation. */
 const PROGRESSION = [0, 5, 3, 4];
 
-/** Half-time kick: beat 1 and the "and" of 2, on an 8-step grid. */
-const KICK = [0, 3];
+/** Classic two-step kick: beat 1 and the "and" of 3. */
+const KICK = [0, 5];
 /** Backbeat clap on beats 2 and 4. */
 const CLAP = [2, 6];
 
@@ -112,7 +112,7 @@ export const houseChill = {
 /** A warm sustained triad, voiced low so it sits under the bells. */
 function pad(degree, gain) {
   const triad = chordNotes(degree, 3, SCALE, KEY);
-  return `note("<${triad.join(' ')}>").s("sawtooth").attack(0.6).release(2.4).lpf(950).gain(${gain})`;
+  return `note("[${triad.join(' ')}]").s("sawtooth").attack(0.6).release(2.4).lpf(950).gain(${gain})`;
 }
 
 export { MINOR };

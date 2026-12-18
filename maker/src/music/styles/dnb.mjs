@@ -1,4 +1,4 @@
-import { bassline, chordNotes, degreeToNote, euclid, KICK_HALF, SNARE, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, euclid, KICK_TWO_STEP, SNARE, MINOR, db } from './common.mjs';
 
 /**
  * Drum and bass's musical identity: F minor (F = semitone 5), tonic chord. A
@@ -12,14 +12,14 @@ const CHORD_DEGREE = 0;
 /**
  * Drum and bass.
  *
- * Breakbeat, not a four-on-the-floor. The kick sits on 1 with the snare on 3,
- * which is the half-time feel the genre is built on, and the snare carries the
- * interval as much as the bells do.
+ * Breakbeat, not a four-on-the-floor. The classic two-step puts the kick on
+ * beat 1 and the "and" of 3, with the snare on beats 2 and 4. Ghost snares
+ * decorate that skeleton; the snare carries the interval as much as the bells do.
  *
  * Note the interval alignment here: at 174 BPM a bar is 1.379 s, so work
  * intervals come out as odd bar counts (33 bars for 45 s). The midpoint then falls
  * on beat 3 rather than a bar line. That is correct and audible as a "half-time"
- * position, which suits the genre.
+ * position within the faster breakbeat, which suits the genre.
  *
  * Grids stay at 8 steps; see the note in techno.mjs about hap cost.
  */
@@ -81,13 +81,13 @@ export const dnb = {
     const ghosts = euclid(2 + (seedIndex % 3), 8, (seedIndex * 3) % 8);
     return {
       drums: [
-        `s("${grid(KICK_HALF, 'bd')}").gain(${first ? 1 : 0.92})`,
+        `s("${grid(KICK_TWO_STEP, 'bd')}").gain(${first ? 1 : 0.92})`,
         `s("${grid(SNARE, 'rim')}").gain(0.5)`,
         `s("${grid(ghosts, 'rim')}").gain(0.14)`,
         `s("${grid(HATS_8, 'hh')}").gain(0.26)`,
       ],
       bass: [`note("${bass}").s("sawtooth").decay(0.1).lpf(360).gain(0.55)`],
-      chords: [`note("<${stab.join(' ')}>").s("square").decay(0.07).lpf(2800).gain(0.12)`],
+      chords: [`note("[${stab.join(' ')}]").s("square").decay(0.07).lpf(2800).gain(0.12)`],
     };
   },
 };

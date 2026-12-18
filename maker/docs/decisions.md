@@ -159,9 +159,16 @@ Styles in `src/music/styles/`. Target BPM ranges:
 | --- | --- | --- |
 | `techno` | 124–150 (target 140) | four-on-the-floor, driving offbeat bass, builds during rest |
 | `house` | 116–132 | four-on-the-floor, offbeat chord stabs, swung hats |
-| `dnb` | 165–182 | breakbeat, half-time feel, sub + reese bass |
-| `house-chill` | 166–182 | mellow rolling breakbeat, warm pad, soft sine sub |
+| `dnb` | 165–182 | classic two-step: kick 1 / 3&, snare 2 / 4, sub + reese bass |
+| `house-chill` | 166–182 | soft two-step breakbeat, warm pad, soft sine sub |
 | `dark-dubstep-dnb` | 164–182 | half-time, stepped wobble bass, dark phrygian stabs |
+
+**Amendment (groove decision).** `dnb` uses the classic two-step: kick on beat 1
+and the "and" of 3, snare on beats 2 and 4 (`KICK_TWO_STEP = {0,5}`,
+`SNARE = {2,6}` on an 8-step grid). An A/B in the editor compared this with the
+old half-time feel and the two-step was clearly preferred. `house-chill` uses
+the same skeleton at softer gains. Only `dark-dubstep-dnb` stays half-time,
+because dubstep is built on that feel.
 
 `bells-only` is also required as a genre since D3 makes bells-first a real
 product (see the bells-only milestone at P3).
@@ -172,7 +179,9 @@ the IV, dnb F minor, house-chill G minor, dark-dubstep-dnb E phrygian) and
 threads them through `bassline()` / `chordNotes()`. Until those fields existed
 every style was hard-wired to A minor via `chordNotes(0, 4)`, so all three
 rotated the same three bass pitches (a, d, f) and the same `<a4 c5 e5>` stab —
-different drums, identical tune, and no way to tell them apart by ear. The
+then written with angle brackets, which we now know alternate one note per bar;
+the fix writes stacked `[a4 c5 e5]` chords. Different drums, identical tune,
+and no way to tell them apart by ear. The
 `style identity` tests enforce that no two styles share a key.
 
 `house-chill` and `dark-dubstep-dnb` were ported from hand-written Strudel

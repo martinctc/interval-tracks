@@ -323,17 +323,46 @@ describe('generated gains', () => {
       const patterns = new Set([...code.matchAll(/(?:s|note)\("([^"]*)"\)/g)].map((m) => m[1]));
       expect(patterns.size, name).toBeGreaterThan(3);
       for (const pattern of patterns) {
-        // `<a4 c5 e5>` is one step holding a chord, so it counts once.
-        const steps = pattern.replace(/<[^>]*>/g, '~').split(/\s+/).filter(Boolean);
+        // `[a4 c5 e5]` is one step holding a stacked chord, so it counts once.
+        const steps = pattern.replace(/\[[^\]]*\]/g, '~').split(/\s+/).filter(Boolean);
         expect(EVEN.has(steps.length), `${name}: "${pattern}" has ${steps.length} steps, splitting the bar into ${(4 / steps.length).toFixed(3)} beats`).toBe(true);
       }
     }
   });
 
-  it('stabs chords simultaneously rather than as a triplet arpeggio', () => {
+  it('stabs chords simultaneously rather than as slowcat single notes', () => {
     const source = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 }).code;
-    expect(source).toMatch(/note\("<[a-g0-9 ]+>"\)/);
-    expect(source).not.toMatch(/note\("a4 c5 e5"\)/);
+    // [] stacks the notes into one chord; <> would alternate one note per bar.
+    expect(source).toMatch(/note\("[^"]*\[[a-g0-9 ]+\][^"]*"\)/);
+    expect(source).not.toMatch(/note\("[^"]*<[a-g0-9 ]+>[^"]*"\)/);
+  });
+
+  it('puts house claps on beats 2 and 4, not the offbeats', () => {
+    const spec = parseSpec({ reps: 1, work: 45, rest: 15, style: 'house', leadIn: 0 });
+    const source = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
+    expect(source).toContain('s("~ ~ cp ~ ~ ~ cp ~")');
+    expect(source).not.toContain('s("~ ~ ~ cp ~ ~ ~ cp")');
+  });
+
+  it('uses the classic DnB two-step kick and backbeat snare', () => {
+    const spec = parseSpec({ reps: 1, work: 45, rest: 15, style: 'dnb', leadIn: 0 });
+    const source = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
+    expect(source).toContain('s("bd ~ ~ ~ ~ bd ~ ~")');
+    expect(source).toContain('s("~ ~ rim ~ ~ ~ rim ~")');
+  });
+
+  it('uses the same two-step skeleton for house-chill, at softer gains', () => {
+    const spec = parseSpec({ reps: 1, work: 45, rest: 15, style: 'house-chill', leadIn: 0 });
+    const source = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
+    expect(source).toContain('s("bd ~ ~ ~ ~ bd ~ ~")');
+    expect(source).toContain('s("~ ~ cp ~ ~ ~ cp ~")');
+  });
+
+  it('puts techno hats on the offbeats', () => {
+    const spec = parseSpec({ reps: 1, work: 45, rest: 15, style: 'techno', leadIn: 0 });
+    const source = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 }).code;
+    expect(source).toContain('s("~ hh ~ hh ~ hh ~ oh")');
+    expect(source).not.toContain('s("hh ~ hh ~ hh ~ ~ oh")');
   });
 
   it('positions a windowed pattern at its absolute bar', () => {

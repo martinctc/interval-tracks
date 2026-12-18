@@ -119,8 +119,10 @@ export const HATS_8TH = new Set([0, 2, 4, 6]); // 8 steps = every 8th note
 export const HATS_16TH = new Set(Array.from({ length: 8 }, (_, i) => i));
 export const HATS_OFFBEAT = new Set([2, 6]); // 8 steps, on the "and" of 2 and 4
 export const SIXTEENTH_HATS = HATS_16TH;
-export const KICK_HALF = new Set([0, 3]); // 8 steps, kick on 1 and the 'and' of 3
-export const SNARE = new Set([2]); // 8 steps, snare on beat 3
+/** Classic DnB two-step: beat 1 and the "and" of 3, on an 8-step grid. */
+export const KICK_TWO_STEP = new Set([0, 5]);
+/** Backbeat snare on beats 2 and 4. The old `{2}` hit only beat 2. */
+export const SNARE = new Set([2, 6]);
 
 /** Euclidean rhythm, Bjorklund. Used for hats and percussion movement. */
 export function euclid(pulses, steps, rotation = 0) {

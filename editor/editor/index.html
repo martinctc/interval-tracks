@@ -16,7 +16,20 @@
       <button id="play" type="button">▶ Play</button>
       <button id="stop" type="button">⏹ Stop</button>
       <label>bpm <input id="bpm" type="number" min="20" max="300" value="128"></label>
+      <label>sketch
+        <select id="sketch">
+          <option value="starter">Starter</option>
+          <option value="techno">Techno — tight club</option>
+          <option value="house">House — 2/4 backbeat</option>
+          <option value="dnb-classic">DnB — classic two-step</option>
+          <option value="dnb-halftime">DnB — half-time (rejected A/B)</option>
+          <option value="house-chill">House-chill — soft break</option>
+          <option value="dark-dubstep">Dark dubstep/DnB — half-time</option>
+        </select>
+      </label>
+      <label><input id="click" type="checkbox"> click</label>
       <label>loop <span id="loop">1 bar</span></label>
+      <label>bar <span id="bar">1</span></label>
       <button id="render" type="button">💾 Render 4 bars to WAV</button>
       <div id="status" class="status idle">idle</div>
     </div>

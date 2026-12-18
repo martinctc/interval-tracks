@@ -107,18 +107,17 @@ export const techno = {
         // clap landed at 1.14 beats instead of 2 - which reads as deliberately
         // off-beat techno rather than as a clap.
         first ? `s("~ ~ cp ~ ~ ~ cp ~").gain(0.5)` : '',
-        // Hats on 1, 2 and 3 with the open hat on the "and" of 4. This was 7
-        // tokens, which put the hats at 0.57-beat intervals and made them drift
-        // across every bar against the kick.
-        `s("hh ~ hh ~ hh ~ ~ oh").gain(0.34)`,
+        // Hats on the offbeats with the open hat on the "and" of 4. The old
+        // `hh ~ hh ~ hh ~ ~ oh` hit beats 1, 2, 3 and 4&, which plods instead
+        // of lifting the four-on-the-floor kick.
+        `s("~ hh ~ hh ~ hh ~ oh").gain(0.34)`,
       ].filter(Boolean),
       // The offbeat bass is the genre's signature: it rides between the kicks.
       bass: [`note("${bass}").s("sawtooth").decay(0.12).lpf(420).gain(0.5)`],
-      // Angle brackets make the three notes simultaneous: `<a4 c5 e5>` is one step
-      // holding a chord. Without them it is three separate steps, which divides
-      // the bar into thirds - a triplet arpeggio over a four-on-the-floor kick,
-      // which is most of what made the track read as experimental.
-      chords: [`note("<${stab.join(' ')}>").s("square").decay(0.09).lpf(2400).gain(0.16)`],
+      // Square brackets stack notes into one chord. Angle brackets are a
+      // slowcat: `<a4 c5 e5>` plays one note per bar and was most of what made
+      // the stabs read as beepy single plinks.
+      chords: [`note("[${stab.join(' ')}]").s("square").decay(0.09).lpf(2400).gain(0.16)`],
     };
   },
 };

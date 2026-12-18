@@ -62,7 +62,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 label { color: var(--muted); font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; }
 
-input[type="number"] {
+input[type="number"], select {
   width: 5rem;
   background: var(--panel-2);
   color: var(--ink);
@@ -71,6 +71,9 @@ input[type="number"] {
   padding: 0.35rem 0.5rem;
   font: inherit;
 }
+
+select { width: auto; max-width: 15rem; }
+input[type="checkbox"] { accent-color: var(--accent); }
 
 .status { margin-left: auto; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .status.playing { color: var(--work); }

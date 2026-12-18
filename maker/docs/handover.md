@@ -57,7 +57,8 @@ symptom:
 - **Every genre was in the same key.** `techno`, `house` and `dnb` all called
   `chordNotes(0, 4)` and `bassline(..., { octave: 2 })` with the defaults, which
   are A minor, so each rotated the same three bass pitches (a, d, f) and the same
-  `<a4 c5 e5>` stab. Only the drums, filters and tempo differed — so the ear, which
+  `<a4 c5 e5>` stab (angle brackets alternate one note per bar; the fix writes
+  stacked `[a4 c5 e5]`). Only the drums, filters and tempo differed — so the ear, which
   names a tune by its melody and harmony, heard one track. Each style now carries
   `key` / `scale` / `chordDegree` (techno A minor, house D dorian with the chord on
   the IV, dnb F minor). See D6.
