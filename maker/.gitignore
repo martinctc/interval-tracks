@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Generated audio and caches
+cache/
+out/
+
+# Generated publishing site
+dist/
+
+# Scratch space
+temp/
+
+# Kokoro model weights are cached inside node_modules/@huggingface/transformers
+# (~88 MB); covered by node_modules/ above.
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local overrides
+.env
+.env.*
+!.env.example
