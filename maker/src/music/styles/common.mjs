@@ -161,3 +161,19 @@ export const SECTION_KINDS = ['intro', 'build', 'work', 'drop', 'relief', 'outro
 export function db(decibels) {
   return Number((10 ** (decibels / 20)).toFixed(4));
 }
+
+/**
+ * A per-step gain pattern that dips on kick steps, for a classic pump feel.
+ *
+ * Strudel's `gain()` *replaces* the previous gain control, so the pump has to be
+ * folded into the part's own gain value rather than chained as a second call.
+ * This returns a mini-notation gain string: the base level on ordinary steps and
+ * 20% of it on the kick steps. P0 found `duckorbit` unusable in the offline
+ * renderer (it schedules a negative stop time); this is the measured fallback.
+ */
+export function pumpGain(base, kickSteps, steps = 8) {
+  const low = Number((base * 0.2).toFixed(4));
+  const cells = new Array(steps).fill(base);
+  for (const step of kickSteps) cells[step % steps] = low;
+  return `"[${cells.join(' ')}]"`;
+}

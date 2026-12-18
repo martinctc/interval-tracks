@@ -68,6 +68,16 @@ export const BANKS = {
     openHat: 'machines/RolandTR909/rolandtr909-oh/oh01.wav',
     rim: 'machines/RolandTR909/rolandtr909-rim/rs01.wav',
   },
+  // A deep 808 kit for layering under the 909 kick. Six voices, ~700 KB once
+  // cached, same per-voice trim/peak treatment as the base pack.
+  TR808: {
+    kick: 'machines/RolandTR808/rolandtr808-bd/BD0050.WAV',
+    clap: 'machines/RolandTR808/rolandtr808-cp/cp0.wav',
+    closedHat: 'machines/RolandTR808/rolandtr808-hh/CH.WAV',
+    openHat: 'machines/RolandTR808/rolandtr808-oh/OH50.WAV',
+    rim: 'machines/RolandTR808/rolandtr808-rim/RS.WAV',
+    perc: 'machines/RolandTR808/rolandtr808-perc/CL.WAV',
+  },
 };
 
 export const BANK_NAMES = Object.keys(BANKS);

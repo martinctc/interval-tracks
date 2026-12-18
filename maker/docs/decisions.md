@@ -199,6 +199,14 @@ work; only `.crush()`, `.coarse()`, `.chorus()`, `.roomsize()` (no-ops) and
 a delayed stab, re-levelled back to the techno target because drive and delay
 raise RMS. Extra drum kits are available as banks (see D8).
 
+**Amendment (sound design).** The tonal layer is no longer a bare oscillator:
+bass is a filtered saw body plus a sine sub with ADSR and resonance; pads/stabs
+use stacked `[...]` notes, `supersaw`, `lpenv` and short release. The classic
+pump is a per-step gain pattern (`pumpGain()` in `styles/common.mjs`) because
+Strudel's `duckorbit` fails in the offline renderer (negative stop time) and
+`drive()` is a no-op here; `lpenv`, `swing`, `chord()` and `supersaw` were measured
+working (`spike/p8-fx.mjs`).
+
 ## D7 — Output format: MP3
 
 **Status:** accepted
@@ -251,9 +259,11 @@ A bank in Strudel is a name *prefix*: `.bank("X")` + `s("bd")` resolves sample i
 map (`TR909_bd -> TR909_bd.wav`), served from the same flat `publicDir`. Machine
 kits are not in `tidalcycles/dirt-samples` (per-voice folders only) — they come
 from `ritchse/tidal-drum-machines`, one folder per voice. `BANKS` in
-`src/audio/dirt.mjs` lists the voices; a style declares `banks: ['TR909']` and the
-renderer fetches exactly those, with the same per-voice synth fallback as the base
-kit, so a style that names no bank fetches nothing extra. Multi-variant selection
+`src/audio/dirt.mjs` lists the voices; a style declares e.g.
+`banks: ['TR909', 'TR808']` and the renderer fetches exactly those, with the same
+per-voice synth fallback as the base kit, so a style that names no bank fetches
+nothing extra. `TR808` adds a deep kick that techno and house layer under the
+909 click. The editor injects every registered bank, not just one. Multi-variant selection
 (`s("bd:1")` / `.n(1)`) does not decode through this local map, so each voice is a
 single file. See `spike/p4-fx.mjs` and `docs/p0-findings.md`.
 

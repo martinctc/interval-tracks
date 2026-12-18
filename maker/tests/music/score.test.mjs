@@ -139,16 +139,16 @@ describe('a score overrides the style', () => {
     // A work run of an odd number of bars, so a phrase that carried on across
     // the boundary would not land on the same note as one that restarts.
     const odd = buildTimeline(parseSpec({ reps: 2, work: 30, rest: 15, style: 'techno', leadIn: 0 }));
-    const sources = parseScore('[work]\nnote("a1")\n|\nnote("g1")\n');
+    const sources = parseScore('[work]\nnote("c1")\n|\nnote("d1")\n');
     const code = generateMusic(odd, { samples: SAMPLES, seed: 1, sources }).code;
-    const order = code.match(/note\("[ag]1"\)/g) ?? [];
+    const order = code.match(/note\("[cd]1"\)/g) ?? [];
     const runs = planSections(odd).filter((r) => r.kind === 'work');
     expect(runs.length).toBe(2);
     expect(runs[0].bars % 2).toBe(1);
     // The last bar of the first run and the first bar of the second are both
     // bar 1 of the phrase, so the alternation restarts on a1.
-    expect(order[runs[0].bars - 1]).toBe('note("a1")');
-    expect(order[runs[0].bars]).toBe('note("a1")');
+    expect(order[runs[0].bars - 1]).toBe('note("c1")');
+    expect(order[runs[0].bars]).toBe('note("c1")');
   });
 });
 

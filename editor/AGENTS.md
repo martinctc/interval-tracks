@@ -20,6 +20,6 @@ npm start                         # serves editor/, opens Chromium
   only the manifest, audio and covers alongside it.
 - **Editor syntax differs from a score file:** comments are `//` or `/* */`
   (**`#` is a parse error**), `$:` prefixes a layer, and samples are ids
-  (`bd cp hh oh rim perc TR909_bd …`), never filenames.
+  (`bd cp hh oh rim perc TR909_bd TR808_bd …`), never filenames.
 - Do **not** open the page with a static server or `file://` — it imports
   `@strudel/web` by bare specifier, which only Vite (via `start.mjs`) resolves.

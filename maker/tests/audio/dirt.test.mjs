@@ -190,17 +190,19 @@ describe('resolveDrumSamples', () => {
  * fetches only those voices.
  */
 describe('bank kits', () => {
-  it('declares TR909 with voices drawn from the base kit names', () => {
-    expect(BANK_NAMES).toContain('TR909');
-    for (const name of Object.keys(BANKS.TR909)) {
-      expect(Object.keys(DIRT_PACK), name).toContain(name);
+  it('declares TR909 and TR808 with voices drawn from the base kit names', () => {
+    for (const bank of ['TR909', 'TR808']) {
+      expect(BANK_NAMES).toContain(bank);
+      for (const name of Object.keys(BANKS[bank])) {
+        expect(Object.keys(DIRT_PACK), `${bank} ${name}`).toContain(name);
+      }
     }
   });
 
   it('points at real files in the drum-machines repo', () => {
     for (const kit of Object.values(BANKS)) {
       for (const [name, remote] of Object.entries(kit)) {
-        expect(remote, name).toMatch(/^machines\/[A-Za-z0-9]+\/[a-z0-9-]+\/[A-Za-z0-9-]+\.wav$/);
+        expect(remote, name).toMatch(/^machines\/[A-Za-z0-9]+\/[a-z0-9-]+\/[A-Za-z0-9-]+\.wav$/i);
       }
     }
   });

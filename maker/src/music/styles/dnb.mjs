@@ -1,4 +1,4 @@
-import { bassline, chordNotes, degreeToNote, euclid, KICK_TWO_STEP, SNARE, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, euclid, KICK_TWO_STEP, SNARE, MINOR, db, pumpGain } from './common.mjs';
 
 /**
  * Drum and bass's musical identity: F minor (F = semitone 5), tonic chord. A
@@ -86,8 +86,13 @@ export const dnb = {
         `s("${grid(ghosts, 'rim')}").gain(0.14)`,
         `s("${grid(HATS_8, 'hh')}").gain(0.26)`,
       ],
-      bass: [`note("${bass}").s("sawtooth").decay(0.1).lpf(360).gain(0.55)`],
-      chords: [`note("[${stab.join(' ')}]").s("square").decay(0.07).lpf(2800).gain(0.12)`],
+      bass: [
+        `note("${bass}").s("sawtooth").attack(0.005).decay(0.14).sustain(0.25).release(0.08).lpf(360).resonance(4).gain(${pumpGain(0.55, [0, 5])})`,
+        `note("${degreeToNote(0, 1, SCALE, KEY)}").s("sine").decay(0.4).gain(${pumpGain(0.32, [0, 5])})`,
+      ],
+      chords: [
+        `note("[${stab.join(' ')}]").s("sawtooth").attack(0.005).decay(0.09).release(0.1).lpf(2800).lpenv(4).gain(${pumpGain(0.12, [0, 5])})`,
+      ],
     };
   },
 };

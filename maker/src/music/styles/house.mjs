@@ -1,4 +1,4 @@
-import { bassline, chordNotes, degreeToNote, DORIAN, HATS_OFFBEAT, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, DORIAN, HATS_OFFBEAT, MINOR, db, pumpGain } from './common.mjs';
 
 /**
  * House's musical identity: D dorian (D = semitone 2), chord on the IV (degree
@@ -36,7 +36,7 @@ export const house = {
   // The 909 kick is the house signature here, and content/score.house writes
   // s("TR909_bd*4"). The bank has to be declared on the style or the render
   // never fetches those voices and the kick is silent.
-  banks: ['TR909'],
+  banks: ['TR909', 'TR808'],
 
   section(kind, ctx) {
     const { barInSection, barsInSection, degree } = ctx;
@@ -83,13 +83,20 @@ export const house = {
     const stab = chordNotes(CHORD_DEGREE, 4, SCALE, KEY);
     return {
       drums: [
-        `s("bd bd bd bd").gain(${first ? 1 : 0.94})`,
+        `s("TR909_bd*4").gain(${first ? 0.64 : 0.6})`,
+        `s("TR808_bd*4").gain(0.18)`,
         's("~ ~ cp ~ ~ ~ cp ~").gain(0.42)',
-        `s("~ hh ~ hh ~ hh ~ oh").gain(0.32)`,
+        `s("~ hh ~ hh ~ hh ~ oh").gain(0.32).swing(4)`,
       ],
-      bass: [`note("${bass}").s("sawtooth").decay(0.14).lpf(520).gain(0.52)`],
-      // The offbeat chord stab is the house signature.
-      chords: [`note("~ ~ ~ [${stab.join(' ')}] ~ ~ ~ [${stab.join(' ')}]").s("sawtooth").decay(0.1).lpf(2400).gain(0.18)`],
+      bass: [
+        `note("${bass}").s("sawtooth").attack(0.005).decay(0.2).sustain(0.2).release(0.08).lpf(520).resonance(3).gain(${pumpGain(0.34, [0, 2, 4, 6])})`,
+        `note("${degreeToNote(0, 1, SCALE, KEY)}").s("sine").decay(0.4).gain(${pumpGain(0.2, [0, 2, 4, 6])})`,
+      ],
+      // The offbeat chord stab is the house signature, now a stacked 7th-ish
+      // voicing with a short filter envelope and a pump on the beat.
+      chords: [
+        `note("~ ~ ~ [${stab.join(' ')}] ~ ~ ~ [${stab.join(' ')}]").s("sawtooth").attack(0.005).decay(0.14).release(0.12).lpf(2400).lpenv(4).gain(${pumpGain(0.12, [0, 2, 4, 6])})`,
+      ],
     };
   },
 };

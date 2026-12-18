@@ -38,7 +38,7 @@
   </main>
 
   <footer>
-    <p>Vocabulary: <code>samples({bd:'kick.wav',cp:'clap.wav',hh:'closedhat.wav',oh:'openhihat.wav',rim:'rim.wav',perc:'perc.wav'})</code> &middot; <code>s("bd cp hh cp")</code> &middot; <code>note("a2 e3")</code> &middot; <code>.lpf(1200)</code> &middot; <code>.gain(0.5)</code> &middot; <code>.bank("TR909")</code> (only if a style registers that bank). Write <code>db(-12)</code> for &minus;12 dB &mdash; <code>gain</code> is a linear multiplier, not decibels. Comments are <code>//</code> or <code>/* */</code>; <code>#</code> is a parse error. Prefix a block with <code>$:</code> to layer patterns; without it the last block wins.</p>
+    <p>Vocabulary: <code>samples({bd:'kick.wav',cp:'clap.wav',hh:'closedhat.wav',oh:'openhihat.wav',rim:'rim.wav',perc:'perc.wav'})</code> &middot; <code>s("bd cp hh cp")</code> &middot; <code>note("a2 e3")</code> &middot; <code>.lpf(1200)</code> &middot; <code>.gain(0.5)</code> &middot; <code>.bank("TR909")</code> or <code>.bank("TR808")</code>. Write <code>db(-12)</code> for &minus;12 dB &mdash; <code>gain</code> is a linear multiplier, not decibels. Comments are <code>//</code> or <code>/* */</code>; <code>#</code> is a parse error. Prefix a block with <code>$:</code> to layer patterns; without it the last block wins.</p>
     <p>Keep it to a loop (one bar, or <code>.slow(2)</code> for two): live mode plays the pattern forever until you stop it. When the loop sounds right, finish the track with <code>itm render --style house --score content/score.house</code>.</p>
   </footer>
 

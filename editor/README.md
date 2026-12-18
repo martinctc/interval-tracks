@@ -46,7 +46,7 @@ renders or publishes anything.
 
 - Comments are `//` or `/* */`. **`#` is a parse error** and fails silently.
 - `$:` prefixes a layer; without it the last block wins.
-- Use sample ids (`bd cp hh oh rim perc TR909_bd …`), never filenames — the map
+- Use sample ids (`bd cp hh oh rim perc TR909_bd TR808_bd …`), never filenames — the map
   is injected.
 - Describe movement with `.slow()` or by layering; an in-bar `<…>` alternation
   is the editor's own behaviour, but a *score file* freezes it (see the maker's

@@ -171,6 +171,14 @@ describe('generateMusic', () => {
     expect(line).not.toContain('"/');
   });
 
+  it('quotes pump gain patterns as Strudel strings', () => {
+    const music = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 });
+    // gain([...]) is a JS array literal and fails at evaluate(); gain("[...]") is
+    // the mini-notation pattern the parser accepts.
+    expect(music.code).not.toMatch(/\.gain\(\[/);
+    expect(music.code).toMatch(/\.gain\("\[[0-9. ]+\]"\)/);
+  });
+
   it('uses setcpm(BPM/4), since one cycle is one bar', () => {
     const music = generateMusic(timelineFor('sprint-30-15'), { samples: SAMPLES, seed: 1 });
     const spec = parseSpec(defaultPreset('sprint-30-15'));
@@ -184,14 +192,19 @@ describe('generateMusic', () => {
     const WAVEFORMS = new Set([
       'sine', 'sawtooth', 'square', 'triangle', 'supersaw', 'pulse', 'white', 'pink', 'brown', 'gray',
     ]);
+    const withBanks = {
+      ...SAMPLES,
+      TR909_bd: 'Bassdrum-01.wav', TR909_cp: 'Clap.wav',
+      TR808_bd: 'BD0050.WAV', TR808_cp: 'cp0.wav',
+    };
     for (const name of GENRES) {
       const spec = parseSpec({ reps: 4, work: 45, rest: 15, style: name, leadIn: 3 });
-      const music = generateMusic(buildTimeline(spec), { samples: SAMPLES, seed: 1 });
+      const music = generateMusic(buildTimeline(spec), { samples: withBanks, seed: 1 });
       const used = [...music.code.matchAll(/s\("([^"]*)"\)/g)].flatMap((m) => m[1].split(/\s+/));
-      const sounds = new Set(used.filter((t) => t && t !== '~' && !WAVEFORMS.has(t)));
+      const sounds = new Set(used.map((t) => t.replace(/\*\d+$/, '')).filter((t) => t && t !== '~' && !WAVEFORMS.has(t)));
       expect(sounds.size, name).toBeGreaterThan(1);
       for (const sound of sounds) {
-        expect(Object.keys(SAMPLES), `${name} uses undeclared sample "${sound}"`).toContain(sound);
+        expect(Object.keys(withBanks), `${name} uses undeclared sample "${sound}"`).toContain(sound);
       }
     }
   });
@@ -253,7 +266,7 @@ describe('generateMusic', () => {
     const timeline = timelineFor('sprint-30-15');
     const music = generateMusic(timeline, { samples: SAMPLES, seed: 1 });
     expect(VARY_EVERY_BARS).toBeGreaterThan(1);
-    const patterns = new Set(music.code.match(/note\("[a-g0-9~ ]*"\)\.s\("sawtooth"\)\.decay\([^)]*\)\.lpf\([^)]*\)/g) ?? []);
+    const patterns = new Set(music.code.match(/note\("[a-g0-9~ ]*"\)\.s\("sawtooth"\)[^,]*?\.lpf\([^)]*\)/g) ?? []);
     // Several rotation positions, but rotation only advances every VARY_EVERY_BARS,
     // so four bars share one pattern rather than all four differing.
     expect(patterns.size).toBeGreaterThan(1);
@@ -483,7 +496,7 @@ describe('style completeness', () => {
       });
     } else {
       it(`${name} puts the kick on the downbeat of every work bar`, () => {
-        expect(getStyle(name).section('work', ctx).drums.join(' ')).toMatch(/s\("bd bd bd bd"\)/);
+        expect(getStyle(name).section('work', ctx).drums.join(' ')).toMatch(/s\("(?:TR909_bd\*4|bd bd bd bd)/);
       });
     }
   }

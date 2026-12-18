@@ -1,4 +1,4 @@
-import { bassline, chordNotes, degreeToNote, euclid, gridPattern, PHRYGIAN, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, euclid, gridPattern, PHRYGIAN, db, pumpGain } from './common.mjs';
 
 /**
  * Dark dubstep x drum & bass's musical identity: E phrygian (E = semitone 4).
@@ -113,10 +113,10 @@ export const darkDubstepDnb = {
         `s("${gridPattern(HATS, { token: 'hh' })}").bank("TR909").gain(0.17).hpf(7000)`,
       ],
       bass: [
-        `note("${bass}").s("sawtooth").attack(0.005).release(0.22).lpf("${WOBBLE}").shape(0.5).gain(0.21)`,
-        `note("${sub}").s("sine").attack(0.01).release(0.5).gain(0.27)`,
+        `note("${bass}").s("sawtooth").attack(0.005).sustain(0.3).release(0.22).lpf("${WOBBLE}").lpenv(4).shape(0.5).gain(${pumpGain(0.21, [0, 6])})`,
+        `note("${sub}").s("sine").attack(0.01).release(0.5).gain(${pumpGain(0.27, [0, 6])})`,
       ],
-      chords: [stab(PROGRESSION[degree % PROGRESSION.length], db(-22)), atmos(db(-23))],
+      chords: [stab(PROGRESSION[degree % PROGRESSION.length], pumpGain(0.08, [0, 6])), atmos(db(-23))],
     };
   },
 };

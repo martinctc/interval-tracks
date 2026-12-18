@@ -26,7 +26,7 @@ const { resolveDrumSamples, BANK_NAMES } = await import(
   pathToFileURL(path.join(MAKER, 'src', 'audio', 'dirt.mjs')).href
 );
 
-const { dir, map, source, fellBack } = await resolveDrumSamples({ source: 'auto', banks: ['TR909'] });
+const { dir, map, source, fellBack } = await resolveDrumSamples({ source: 'auto', banks: BANK_NAMES });
 
 const server = await createServer({
   root: path.join(HERE, 'editor'),

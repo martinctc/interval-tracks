@@ -1,4 +1,4 @@
-import { bassline, chordNotes, degreeToNote, KICK_4, HATS_OFFBEAT, HATS_8TH, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, KICK_4, HATS_OFFBEAT, HATS_8TH, MINOR, db, pumpGain } from './common.mjs';
 
 /**
  * Techno's musical identity: A minor (A = semitone 9), straight minor, chord on
@@ -36,6 +36,8 @@ export const techno = {
   // reads. A test asserts the two agree.
   targetBpm: 140,
   bpmRange: [124, 150],
+  // 909 for the click and 808 for a low sub layer under the kick.
+  banks: ['TR909', 'TR808'],
   key: KEY,
   scale: SCALE,
   chordDegree: CHORD_DEGREE,
@@ -102,7 +104,10 @@ export const techno = {
     const stab = chordNotes(CHORD_DEGREE, 4, SCALE, KEY);
     return {
       drums: [
-`s("bd bd bd bd").gain(${first ? 1 : 0.95})`,
+        `s("TR909_bd*4").gain(${first ? 0.62 : 0.58})`,
+        // 808 sub underneath the 909 click: fuller low end without losing the
+        // transient that cuts through on a phone speaker.
+        `s("TR808_bd*4").gain(0.18)`,
         // 8 steps, not 7. A 7-token sequence splits the bar into sevenths, so the
         // clap landed at 1.14 beats instead of 2 - which reads as deliberately
         // off-beat techno rather than as a clap.
@@ -112,12 +117,18 @@ export const techno = {
         // of lifting the four-on-the-floor kick.
         `s("~ hh ~ hh ~ hh ~ oh").gain(0.34)`,
       ].filter(Boolean),
-      // The offbeat bass is the genre's signature: it rides between the kicks.
-      bass: [`note("${bass}").s("sawtooth").decay(0.12).lpf(420).gain(0.5)`],
+      // The offbeat bass rides between the kicks: a saw body with a short ADSR
+      // and a sine sub, both ducked on every beat for the classic pump.
+      bass: [
+        `note("${bass}").s("sawtooth").attack(0.005).decay(0.18).sustain(0.2).release(0.08).lpf(420).resonance(3).gain(${pumpGain(0.3, [0, 2, 4, 6])})`,
+        `note("${degreeToNote(0, 1, SCALE, KEY)}").s("sine").decay(0.35).gain(${pumpGain(0.18, [0, 2, 4, 6])})`,
+      ],
       // Square brackets stack notes into one chord. Angle brackets are a
       // slowcat: `<a4 c5 e5>` plays one note per bar and was most of what made
       // the stabs read as beepy single plinks.
-      chords: [`note("[${stab.join(' ')}]").s("square").decay(0.09).lpf(2400).gain(0.16)`],
+      chords: [
+        `note("[${stab.join(' ')}]").s("sawtooth").attack(0.005).decay(0.12).release(0.12).lpf(2400).lpenv(4).gain(${pumpGain(0.12, [0, 2, 4, 6])})`,
+      ],
     };
   },
 };

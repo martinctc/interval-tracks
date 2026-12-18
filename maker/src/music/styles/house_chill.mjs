@@ -1,4 +1,4 @@
-import { bassline, chordNotes, degreeToNote, euclid, gridPattern, HATS_8TH, MINOR, db } from './common.mjs';
+import { bassline, chordNotes, degreeToNote, euclid, gridPattern, HATS_8TH, MINOR, db, pumpGain } from './common.mjs';
 
 /**
  * House-chill's musical identity: G minor (G = semitone 7), a plain minor with
@@ -103,7 +103,10 @@ export const houseChill = {
         `s("~ ~ ~ ~ ~ ~ ~ oh").gain(0.26)`,
         `s("${gridPattern(perc, { token: 'perc' })}").gain(${db(-21)})`,
       ],
-      bass: [`note("${bass}").s("sine").decay(0.5).gain(0.55)`],
+      bass: [
+        `note("${bass}").s("triangle").attack(0.01).decay(0.4).release(0.15).lpf(700).gain(${pumpGain(0.45, [0, 5])})`,
+        `note("${degreeToNote(0, 1, SCALE, KEY)}").s("sine").decay(0.5).gain(${pumpGain(0.4, [0, 5])})`,
+      ],
       chords: [pad(PROGRESSION[degree % PROGRESSION.length], db(-16))],
     };
   },
@@ -112,7 +115,7 @@ export const houseChill = {
 /** A warm sustained triad, voiced low so it sits under the bells. */
 function pad(degree, gain) {
   const triad = chordNotes(degree, 3, SCALE, KEY);
-  return `note("[${triad.join(' ')}]").s("sawtooth").attack(0.6).release(2.4).lpf(950).gain(${gain})`;
+  return `note("[${triad.join(' ')}]").s("supersaw").attack(0.6).release(2.4).lpf(950).gain(${gain})`;
 }
 
 export { MINOR };
